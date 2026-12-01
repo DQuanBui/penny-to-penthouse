@@ -1228,6 +1228,63 @@ export const scenarios = {
     await shot('challenges-gallery');
   },
 
+  async controls({ page, shot, wait }) {
+    await startLife(page, wait);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.pause');
+    await page.click('.pause .btn:has-text("Controls")');
+    await page.waitForSelector('.bind-row');
+    // Interact: E -> Q
+    await page.click('.bind-row:has-text("Interact") .btn');
+    await page.keyboard.press('KeyQ');
+    await wait(300);
+    // Jump -> Q takes it from Interact, which gets Space
+    await page.click('.bind-row:has-text("Jump") .btn');
+    await page.keyboard.press('KeyQ');
+    await wait(300);
+    await shot('controls-dialog');
+    const keys = await page.evaluate(() => window.__game.settings.get('keys'));
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await wait(400);
+    await page.keyboard.down('Space');
+    await wait(200);
+    const mapped = await page.evaluate(() => ({ e: window.__game.input.isDown('KeyE'), space: window.__game.input.isDown('Space'), hints: document.querySelector('.hud-bl')?.innerText.replace(/\s+/g, ' ') }));
+    await page.keyboard.up('Space');
+    console.log('rebind', JSON.stringify({ keys, mapped }));
+    if (keys.jump !== 'KeyQ' || keys.interact !== 'Space' || !mapped.e || mapped.space || !/Space Use/.test(mapped.hints || '')) throw new Error('rebinding broken');
+    // a fake standard gamepad: left stick forward walks, RB opens the phone
+    const pad = await page.evaluate(async () => {
+      const g = window.__game;
+      g.settings.set('keys', {});
+      g.closeAllOverlays();
+      g.leaveInterior(true);
+      g.player.frozen = false;
+      const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+      const fake = { id: 'Test Pad (STANDARD GAMEPAD)', connected: true, mapping: 'standard', axes: [0, -1, 0, 0], buttons };
+      navigator.getGamepads = () => [fake];
+      const until = async (fn, ms) => {
+        const t = performance.now();
+        while (!fn() && performance.now() - t < ms) await new Promise((r) => setTimeout(r, 100));
+      };
+      const p0 = { x: g.player.pos.x, z: g.player.pos.z };
+      const dist = () => Math.hypot(g.player.pos.x - p0.x, g.player.pos.z - p0.z);
+      await until(() => dist() > 1, 12000);
+      const moved = dist();
+      fake.axes[1] = 0;
+      await new Promise((r) => setTimeout(r, 1200));
+      buttons[5].pressed = true;
+      await until(() => g.phone.isOpen(), 12000);
+      buttons[5].pressed = false;
+      await new Promise((r) => setTimeout(r, 1200));
+      const phone = g.phone.isOpen();
+      return { moved: +moved.toFixed(2), phone, axis: g.input.axis };
+    });
+    console.log('gamepad', JSON.stringify(pad));
+    if (!(pad.moved > 0.5) || !pad.phone || pad.axis) throw new Error('gamepad input broken');
+    await shot('controls-gamepad');
+  },
+
   async relocate({ page, shot, wait }) {
     await startLife(page, wait);
     const before = await page.evaluate(() => {

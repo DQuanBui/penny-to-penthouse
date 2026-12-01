@@ -119,6 +119,7 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.15, 3200);
     this.sky = new Sky(this.scene);
     this.input = new Input(this.canvas);
+    this.input.onPad = (on, id) => this.events.emit('toast', on ? { icon: '🎮', title: 'Controller connected', text: `${(id || 'Gamepad').split('(')[0].trim()} — left stick walks, right stick looks. Controls in the pause menu.`, kind: 'info' } : { icon: '🎮', title: 'Controller disconnected', kind: 'info' });
     this.player = new PlayerController();
     this.cam = new ThirdPersonCamera(this.camera);
     this.player.onStep = () => this.audio.play(this.inside ? 'stepIn' : 'step');
@@ -233,6 +234,14 @@ export class Game {
   applySettings() {
     const s = this.settings;
     this.touch?.enable(touchWanted(s));
+    // key rebinding + gamepad look speed (core/Input.js)
+    const keys = JSON.stringify(s.get('keys') || {});
+    if (keys !== this._keys) {
+      this._keys = keys;
+      this.input.setBindings(s.get('keys') || {});
+      this.hud?.renderHints();
+    }
+    this.input.padLook = s.get('padLook') || 1;
     const q = s.get('graphics');
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PIXEL_RATIO[q] || 1));
     this.renderer.shadowMap.enabled = q !== 'low';
@@ -1229,6 +1238,7 @@ export class Game {
   // --------------------------------------------------------------- update
   update(dt, elapsed) {
     const input = this.input;
+    input.poll(dt);
     if (this.mode === 'creator') {
       this.creator.update(dt);
       this.draw(this.creator.scene, this.creator.camera);

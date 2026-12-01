@@ -1,6 +1,7 @@
 // Pause menu, settings, controls, save-slot picker, credits and generic
 // dialogs (never alert/confirm/prompt).
 import { h, btn } from './dom.js';
+import { ACTIONS, PAD_BUTTONS, keyName } from '../core/Input.js';
 import { openLifeStory } from './LifeStory.js';
 import { listSlots, saveSlot, loadSlot, deleteSlot, exportSave, importSave } from '../core/SaveSystem.js';
 import { getCity } from '../data/cities/index.js';
@@ -63,22 +64,57 @@ export function openPause(game) {
 }
 
 export function openControls(game) {
-  const rows = [
-    ['W A S D', 'Move'],
-    ['Shift', 'Run'],
-    ['Space', 'Jump'],
-    ['Mouse drag / pointer lock', 'Orbit camera'],
-    ['Mouse wheel', 'Zoom'],
-    ['E', 'Interact (doors, people, shops, beds, computers)'],
-    ['Tab or P', 'Phone'],
-    ['M', 'Map'],
-    ['B', 'Build mode (inside your home)'],
-    ['T', 'Wait / skip time'],
-    ['F', 'Enter / exit vehicle'],
-    ['W S / A D', 'Drive: throttle, brake / steer'],
-    ['Esc', 'Pause / close'],
-  ];
-  dialog(game, { title: 'Controls', body: h('div.controls', rows.map(([k, v]) => h('div.kv', h('span', k.split(' or ').length > 1 || k.length < 6 ? k.split(' ').map((x) => (x === 'or' || x === '/' ? ' ' + x + ' ' : h('kbd', x))) : h('kbd', k)), h('span.muted', v)))) });
+  const input = game.input;
+  let listening = null; // action id waiting for a key
+  const body = h('div.controls');
+  const keysOf = () => ({ ...(game.settings.get('keys') || {}) });
+  const render = () => {
+    const pad = input.pad?.connected;
+    body.replaceChildren(
+      h('div.sec-title', 'Keyboard — click a key to change it'),
+      ...ACTIONS.map((a) =>
+        h(
+          'div.kv.bind-row',
+          h('span', a.label),
+          btn(listening === a.id ? 'Press a key…' : keyName(input.keyFor(a.id)), () => {
+            listening = listening === a.id ? null : a.id;
+            render();
+          }, 'small' + (listening === a.id ? ' primary' : '') + (input.bindings[a.id] && input.bindings[a.id] !== a.key ? ' rebound' : '')),
+        ),
+      ),
+      h('div.kv', h('span.muted', 'Arrow keys move · mouse drag / pointer lock orbits · wheel zooms · Esc pauses')),
+      btn('↺ Reset keys to defaults', () => {
+        game.settings.set('keys', {});
+        listening = null;
+        render();
+      }, 'small'),
+      h('div.sec-title', pad ? `Controller — ${(input.pad.id || 'connected').split('(')[0].trim()}` : 'Controller (connect one and press a button)'),
+      h('div.kv', h('span', h('kbd', 'Left stick')), h('span.muted', 'Walk / drive')),
+      h('div.kv', h('span', h('kbd', 'Right stick')), h('span.muted', 'Look around')),
+      h('div.kv', h('span', h('kbd', 'D-pad ↑ ↓ / LT')), h('span.muted', 'Zoom')),
+      ...PAD_BUTTONS.map(([, , name, what]) => h('div.kv', h('span', h('kbd', name)), h('span.muted', what))),
+    );
+  };
+  // while listening, the next key press becomes the binding (Esc cancels); the old owner of that key gets ours
+  input.capture = (e) => {
+    if (!listening) return false;
+    e.preventDefault();
+    if (e.code !== 'Escape') {
+      const map = keysOf();
+      const act = ACTIONS.find((x) => x.id === listening);
+      const mine = input.keyFor(act.id);
+      const other = ACTIONS.find((x) => x.id !== act.id && input.keyFor(x.id) === e.code);
+      if (other) map[other.id] = mine;
+      map[act.id] = e.code;
+      for (const x of ACTIONS) if (map[x.id] === x.key) delete map[x.id];
+      game.settings.set('keys', map);
+    }
+    listening = null;
+    render();
+    return true;
+  };
+  render();
+  dialog(game, { title: 'Controls', body, wide: true, onClose: () => (input.capture = null) });
 }
 
 export function openCredits(game) {

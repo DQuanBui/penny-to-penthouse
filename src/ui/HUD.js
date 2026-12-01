@@ -35,9 +35,10 @@ export class HUD {
       (this.compassEl = h('div.hud-tc.compass.hidden', (this.stripEl = h('div.compass-strip')), (this.wayMark = h('div.compass-mark.way.hidden')), (this.homeMark = h('div.compass-mark.home.hidden', '🏠')), h('div.compass-needle'))),
       h('div.hud-br', (this.miniCv = h('canvas.minimap', { width: MINI, height: MINI, onclick: () => game.map?.toggle() })), (this.wayEl = h('div.way-label.hidden'))),
       h('div.hud-bc', (this.hintEl = h('div.hint.hidden')), (this.promptEl = h('div.prompt.hidden'))),
-      h('div.hud-bl', h('span', h('kbd', 'E'), ' Use'), h('span', h('kbd', 'Tab'), ' Phone'), h('span', h('kbd', 'M'), ' Map'), h('span', h('kbd', 'T'), ' Wait'), h('span', h('kbd', 'H'), ' Photo'), h('span', h('kbd', 'G'), ' Bike'), h('span', h('kbd', 'X'), ' Actions'), h('span', h('kbd', 'Esc'), ' Menu')),
+      (this.hintsEl = h('div.hud-bl')),
     );
     this.ringFg = this.el.querySelector('.ring-fg');
+    this.renderHints();
     // compass: three turns of ticks so it can scroll either way without a seam
     for (let d = -360; d < 720; d += 15) {
       const a = ((d % 360) + 360) % 360;
@@ -72,13 +73,20 @@ export class HUD {
     this.el.classList.toggle('hidden', !v);
   }
 
+  /** The key hints in the bottom-left corner (follow rebinding). */
+  renderHints() {
+    const L = (c) => this.game.input?.label(c) || c;
+    const row = [['KeyE', 'Use'], ['Tab', 'Phone'], ['KeyM', 'Map'], ['KeyT', 'Wait'], ['KeyH', 'Photo'], ['KeyG', 'Bike'], ['KeyX', 'Actions']];
+    this.hintsEl.replaceChildren(...row.map(([c, t]) => h('span', h('kbd', L(c)), ' ' + t)), h('span', h('kbd', 'Esc'), ' Menu'));
+    this._prompt = null;
+  }
   setPrompt(text, key = 'E') {
     if (text === this._prompt) return;
     this._prompt = text;
     this.promptEl.classList.toggle('hidden', !text);
     if (text) {
       clear(this.promptEl);
-      this.promptEl.append(h('kbd', key), ' ', text);
+      this.promptEl.append(h('kbd', (/^[A-Z]$/.test(key) ? this.game.input?.label('Key' + key) : key) || key), ' ', text);
     }
   }
 

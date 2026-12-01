@@ -992,3 +992,8 @@ body.touch-ui .phone {
 .ach-detail { display: flex; gap: 12px; align-items: center; }
 .ach-big { font-size: 38px; }
 .card.job.done { opacity: 0.75; }
+
+/* ---- Controls: rebinding ---- */
+.bind-row { align-items: center; }
+.bind-row .btn { min-width: 92px; }
+.bind-row .btn.rebound { border-color: var(--accent); }
