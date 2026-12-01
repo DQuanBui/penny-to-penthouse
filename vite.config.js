@@ -44,7 +44,16 @@ export default defineConfig({
   plugins: [assetManifest()],
   build: {
     target: 'es2020',
-    chunkSizeWarningLimit: 1500,
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        // three.js (and its examples) in a chunk of its own: it rarely changes,
+        // so returning players keep it cached across game updates
+        manualChunks(id) {
+          if (id.includes('node_modules/three/')) return 'three';
+        },
+      },
+    },
   },
   server: { port: 5173 },
 });

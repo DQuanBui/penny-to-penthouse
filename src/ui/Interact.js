@@ -8,7 +8,6 @@ import { OUTFITS, OUTFIT_BY_ID, hasComputer, wearOutfit } from '../data/items.js
 import { CAREER_BY_ID } from '../data/careers.js';
 import { fmtClock, fmtHour } from '../core/Clock.js';
 import { fmtMoney, clamp } from '../core/utils.js';
-import { runMiniGame } from '../minigames/index.js';
 import { openService } from './Shops.js';
 import { HUSTLES } from '../sim/Hustles.js';
 
@@ -240,7 +239,7 @@ export function openShift(game, place) {
   }[info.status];
   const go = async (play) => {
     game.closeOverlay(el);
-    const score = play ? await runMiniGame(game, career.minigame, j.level) : null;
+    const score = play ? await import('../minigames/index.js').then((m) => m.runMiniGame(game, career.minigame, j.level)) : null;
     let res;
     await game.fade(() => {
       res = sim.jobs.workShift(score);
