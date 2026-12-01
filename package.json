@@ -10,7 +10,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "sim": "node scripts/sim.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "smoke:all": "node scripts/smoke-all.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"
