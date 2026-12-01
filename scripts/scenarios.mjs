@@ -1043,6 +1043,35 @@ export const scenarios = {
     await shot('romance-homes');
   },
 
+  async analytics({ page, shot, wait }) {
+    await startLife(page, wait);
+    await page.evaluate(() => {
+      const g = window.__game;
+      const st = g.state;
+      st.money.checking = 4000;
+      st.money.savings = 6000;
+      st.money.budget = { 0: { inc: { salary: 3200 }, exp: { rent: 1300, food: 420 } }, 1: { inc: { salary: 3400, tips: 200 }, exp: { rent: 1300, food: 380, fun: 300 } }, 2: { inc: { salary: 3400 }, exp: { rent: 1300, food: 400 } }, 3: { inc: { salary: 1200 }, exp: { rent: 1300 } } };
+      st.money.history = Array.from({ length: 60 }, (_, i) => ({ d: i, v: 2000 + i * 120 }));
+      g.phone.open('analytics');
+    });
+    await wait(600);
+    const text = async () => page.evaluate(() => document.querySelector('.phone')?.innerText.replace(/\s+/g, ' ') || '');
+    const over = await text();
+    await shot('analytics-overview');
+    await page.click('.seg-btn:has-text("Cash flow")');
+    await wait(500);
+    const flow = await text();
+    await shot('analytics-flow');
+    await page.click('.seg-btn:has-text("Forecast")');
+    await wait(500);
+    const fc = await text();
+    await shot('analytics-forecast');
+    console.log('analytics', over.slice(0, 120), '|', flow.match(/Savings rate[^%]*%/)?.[0], '|', fc.match(/In 12 months[^$]*\$[\d,.KkMm]+/)?.[0], fc.match(/You keep saving \S+/)?.[0]);
+    if (!/Where your wealth sits/i.test(over) || !/Investments|Cash & savings/i.test(over)) throw new Error('overview missing');
+    if (!/Savings rate/i.test(flow) || !/Month 3/i.test(flow)) throw new Error('cash flow missing');
+    if (!/In 12 months/.test(fc) || !/You keep saving \$1,/.test(fc)) throw new Error('forecast missing or wrong');
+  },
+
   async relocate({ page, shot, wait }) {
     await startLife(page, wait);
     const before = await page.evaluate(() => {

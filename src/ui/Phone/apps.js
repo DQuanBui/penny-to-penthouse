@@ -1,5 +1,6 @@
 // Registers every phone app in home-screen order.
 import { BankApp } from './Bank.js';
+import { AnalyticsApp } from './Analytics.js';
 import { JobsApp } from './Jobs.js';
 import { ContactsApp } from './Contacts.js';
 import { SocialApp } from './Social.js';
@@ -13,6 +14,7 @@ import { openSettings } from '../Menus.js';
 export function registerApps(phone, game) {
   phone.register(BankApp);
   phone.register(InvestApp);
+  phone.register(AnalyticsApp);
   phone.register(HomesApp);
   phone.register(JobsApp);
   phone.register(LearnApp);

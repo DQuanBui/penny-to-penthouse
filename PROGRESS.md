@@ -12,7 +12,7 @@ RESUME HERE: Seventh round — batch 1 (items 1–6) done and pushed. NEXT: batc
 - [x] 7. Old-city friends: drift 1.5× faster after 4 quiet days (calls/texts reset it), text you, invite you to visit (message kind 'invite' → GPS to the airport; landing there makes them your host: Trips.arrive, first 3 hotel nights free) and fly in for a day (kind 'visitor' → hangouts open, Relationships.inTown); achievement Worth the Trip (`oldfriends` scenario)
 - [x] 8. Romance path (data/romance.js STAGES): dating → partners → living together → engaged → married, each gated on score / dates / days (Relationships.nextStep/nextStage; Talk shows the next step or why not yet). Living together splits rent (Finance.rentShare) and utilities 50/50, or they pay half the mortgage monthly ('household' income); ring scales with the city; 3 wedding sizes invite your friends (Relationships.wed); Happily Ever After (`romance` scenario)
 - [ ] 9. Aging + retirement: Life Story recap (timeline, rankings, Legacy Score), New Life with one inherited perk
-- [ ] 10. Analytics phone app: net worth, income vs spending, savings rate, allocation, 12-month forecast
+- [x] 10. Analytics phone app (ui/Phone/Analytics.js): net worth trend + 28-day change, where your wealth sits (+ a tip), income vs spending bars per month with savings rate, 12-month forecast from your last full months' net savings (savings APY, ~7%/yr investments) (`analytics` scenario)
 - [ ] 11. Taxes: annual filing (income, deductions, refund/bill), finance-friend tip, late penalty
 
 ## Sixth round (Nov 2026)
