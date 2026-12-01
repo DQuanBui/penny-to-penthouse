@@ -964,3 +964,20 @@ body.touch-ui .phone {
   margin-top: 6px;
   pointer-events: auto;
 }
+
+/* ---- Life Story (ui/LifeStory.js) ---------------------------------------- */
+.life-story { display: flex; flex-direction: column; gap: 10px; max-height: 64vh; overflow-y: auto; padding-right: 4px; }
+.ls-head .ls-name { font-size: 22px; font-weight: 800; }
+.ls-score { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(255, 210, 74, 0.18), rgba(90, 176, 255, 0.12)); }
+.ls-score-icon { font-size: 40px; }
+.ls-score-n { font-size: 34px; font-weight: 900; line-height: 1; }
+.ls-grade { opacity: 0.8; font-weight: 600; }
+.ls-parts, .ls-ranks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.ls-part, .ls-rank { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); }
+.ls-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.ls-stat { padding: 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); text-align: center; }
+.ls-stat-v { font-weight: 800; font-size: 16px; }
+.ls-timeline { display: flex; flex-direction: column; gap: 2px; border-left: 2px solid rgba(255, 255, 255, 0.15); padding-left: 10px; }
+.ls-event { display: grid; grid-template-columns: 90px 24px 1fr; align-items: center; gap: 6px; padding: 3px 0; }
+.ls-event.minor { opacity: 0.7; font-size: 0.92em; }
+.ls-day { opacity: 0.6; font-size: 0.85em; }

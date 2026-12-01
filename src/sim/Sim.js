@@ -1,6 +1,7 @@
 // The simulation orchestrator. Owns no rendering: it advances the clock on a
 // plain state object and calls each system's hourly/daily/monthly hooks.
 // The same class runs in the browser and in `npm run sim` (Node).
+import { BALANCE } from '../data/balance.js';
 import { dayOf } from '../core/Clock.js';
 import { tickNeeds, checkCollapse, computeMood } from './Needs.js';
 import { Finance } from './Finance.js';
@@ -68,7 +69,8 @@ export class Sim {
     st.stats.daysPlayed = day;
     if (day > 0 && day % 112 === 0) {
       st.profile.age++;
-      this.bus.emit('toast', { icon: '🎂', title: `Happy birthday — you are ${st.profile.age}!`, text: 'Another year in the city.', kind: 'good' });
+      const retire = st.profile.age === BALANCE.life.retireAge;
+      this.bus.emit('toast', { icon: '🎂', title: `Happy birthday — you are ${st.profile.age}!`, text: retire ? 'Retirement age! Read your Life Story (Menu) whenever you are ready to hand over to a New Life.' : 'Another year in the city.', kind: 'good', long: retire });
     }
     for (const s of this.systems) s.daily?.(this, day);
     this.finance.daily();

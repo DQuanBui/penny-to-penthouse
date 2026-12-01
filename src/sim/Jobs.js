@@ -134,7 +134,7 @@ export class Jobs {
   hire(careerId, level) {
     const st = this.sim.state;
     if (st.job) this.leave('quit', true);
-    st.job = { career: careerId, level, perf: 10, accrued: 0, raise: 1, hiredDay: this.sim.day, lastShiftDay: -1, shifts: 0, lates: 0, warned: false };
+    st.job = { career: careerId, level, startLevel: level, perf: 10, accrued: 0, raise: 1, hiredDay: this.sim.day, lastShiftDay: -1, shifts: 0, lates: 0, warned: false };
     if (st.flags.referrals) delete st.flags.referrals[careerId];
     st.flags.careerNews = true;
     const def = this.levelDef();
@@ -149,7 +149,7 @@ export class Jobs {
     if (!j) return;
     const title = this.title();
     if (j.accrued > 0) this.payday(true);
-    st.jobLog.history.push({ career: j.career, level: j.level, from: j.hiredDay, to: this.sim.day, reason });
+    st.jobLog.history.push({ career: j.career, level: j.level, start: j.startLevel ?? j.level, from: j.hiredDay, to: this.sim.day, reason });
     if (reason === 'quit') st.jobLog.lastQuitDay = this.sim.day;
     st.job = null;
     if (!silent) this.sim.bus.emit('toast', reason === 'fired' ? { icon: '📦', title: 'You were let go', text: `Your time as ${title} is over. Check the Jobs app for a fresh start.`, kind: 'bad', long: true } : { icon: '👋', title: `You quit as ${title}`, text: 'Final paycheck sent.', kind: 'info' });
@@ -280,6 +280,9 @@ export class Jobs {
         j.perf = 15;
         j.warned = false;
         st.stats.promotions++;
+        const log = (st.stats.promoLog ||= []);
+        log.push({ day: sim.day, career: c.id, level: j.level });
+        if (log.length > 20) log.shift();
         st.flags.careerNews = true;
         const bonusPay = Math.round(this.annualSalary() * 0.02);
         sim.finance.earn(bonusPay, 'tips', 'Promotion bonus');

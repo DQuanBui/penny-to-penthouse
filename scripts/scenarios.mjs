@@ -1125,6 +1125,54 @@ export const scenarios = {
     await shot('taxes-filed');
   },
 
+  async lifestory({ page, shot, wait }) {
+    await startLife(page, wait);
+    const before = await page.evaluate(() => {
+      const g = window.__game;
+      const st = g.state;
+      const sim = g.sim;
+      sim.jobs.hire('tech', 1);
+      st.stats.promoLog = [{ day: 30, career: 'tech', level: 2 }];
+      st.achievements.first_paycheck = 3;
+      st.profile.age = 40;
+      st.money.checking = 1200000;
+      st.stats.maxNetWorth = 1300000;
+      st.social.followers = 2400;
+      return { name: st.profile.name };
+    });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.pause');
+    await page.click('.pause .btn:has-text("Life Story")');
+    await page.waitForSelector('.life-story');
+    await wait(800);
+    const text = await page.evaluate(() => document.querySelector('.life-story')?.innerText.replace(/\s+/g, ' ') || '');
+    await shot('lifestory');
+    console.log('lifestory', text.slice(0, 260));
+    if (!/Legacy Score/.test(text) || !/Hired as/.test(text) || !/Promoted to/.test(text) || !/Rankings/i.test(text) || !/retire early/i.test(text)) throw new Error('life story incomplete');
+    await page.click('.btn:has-text("Retire & start a New Life")');
+    await page.click('.dialog:has-text("Retire?") .btn:text-is("Retire")');
+    await page.waitForSelector('.dialog:has-text("next life inherit")');
+    await page.click('.dialog .btn:has-text("Inheritance")');
+    await page.waitForSelector('.creator-panel', { timeout: 120000 * SLOW });
+    const legacy = await page.evaluate(() => JSON.parse(localStorage.getItem('p2p.legacy.v1') || 'null'));
+    await page.click('text=🎲 Random');
+    await page.click('.tab:nth-child(5)');
+    await page.click('text=Choose a city');
+    await page.waitForSelector('.city-panel');
+    await page.click('.city-card:has-text("Chicago")');
+    await wait(400);
+    await page.click('text=Move to');
+    await page.waitForFunction(() => window.__game.mode === 'play' && window.__game.state?.cityId === 'chicago');
+    await wait(1000);
+    const after = await page.evaluate(() => {
+      const st = window.__game.state;
+      return { name: st.profile.name, legacy: st.flags.legacy, inherited: st.money.txs.find((t) => /Inheritance/.test(t.label))?.amount || 0, left: localStorage.getItem('p2p.legacy.v1') };
+    });
+    console.log('newlife', JSON.stringify({ before, legacy, after }));
+    if (!legacy || legacy.perk !== 'inheritance' || legacy.cash !== 50000 || after.inherited !== 50000 || after.left) throw new Error('inherited perk not applied');
+    await shot('lifestory-newlife');
+  },
+
   async relocate({ page, shot, wait }) {
     await startLife(page, wait);
     const before = await page.evaluate(() => {

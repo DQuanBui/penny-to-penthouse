@@ -1,6 +1,7 @@
 // Pause menu, settings, controls, save-slot picker, credits and generic
 // dialogs (never alert/confirm/prompt).
 import { h, btn } from './dom.js';
+import { openLifeStory } from './LifeStory.js';
 import { listSlots, saveSlot, loadSlot, deleteSlot, exportSave, importSave } from '../core/SaveSystem.js';
 import { getCity } from '../data/cities/index.js';
 import { ARCHETYPE_BY_ID } from '../data/archetypes.js';
@@ -50,6 +51,7 @@ export function openPause(game) {
       btn('📂  Load game', () => openSlots(game, 'load')),
       btn('⚙️  Settings', () => openSettings(game)),
       btn('🎮  Controls', () => openControls(game)),
+      btn('📖  Life Story', () => openLifeStory(game)),
       btn('🚪  Quit to title', async () => {
         if (await confirmBox(game, { title: 'Quit to title?', text: 'Your progress is saved first.', yes: 'Save & quit' })) {
           game.saveNow();

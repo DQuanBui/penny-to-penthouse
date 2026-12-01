@@ -18,6 +18,7 @@ import { loadGLBCharacters } from '../characters/GLBCharacters.js';
 import { PlayerController } from '../characters/PlayerController.js';
 import { ThirdPersonCamera } from '../characters/ThirdPersonCamera.js';
 import { newState, migrate } from '../sim/State.js';
+import { applyLegacy } from '../sim/LifeStory.js';
 import { Sim } from '../sim/Sim.js';
 import { installSystems } from '../sim/index.js';
 import { CharacterCreator } from '../ui/CharacterCreator.js';
@@ -834,6 +835,9 @@ export class Game {
     if (bed) this.player.teleport(bed.x, bed.z, 0.6);
     this.events.emit('lifeStarted', {});
     this.tutorial.offer();
+    // a perk inherited from a retired life (sim/LifeStory.js)
+    const inherited = applyLegacy(this.sim);
+    if (inherited) this.events.emit('toast', { icon: '🎁', title: 'Inherited from your last life', text: inherited, kind: 'good', long: true });
   }
 
   loadGame(slot) {

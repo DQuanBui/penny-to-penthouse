@@ -10,6 +10,13 @@ export const BALANCE = {
     startAge: 22,
   },
 
+  // --- Retirement & Life Story (sim/LifeStory.js) --------------------------------
+  life: {
+    retireAge: 62,
+    earlyRetireNetWorth: 1000000,
+    maxInheritance: 50000, // the Inheritance perk: 5% of peak net worth, capped
+  },
+
   // --- Needs (0..100) --------------------------------------------------------
   needs: {
     start: { energy: 82, hunger: 68, hygiene: 78, fun: 60, social: 52, health: 88 },
