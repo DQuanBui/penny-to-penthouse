@@ -2,6 +2,7 @@
 // are; you stay in the visited city's hotel (charged nightly) until you fly
 // back. state.trip = { cityId, since } or null.
 import { CITY_BY_ID } from '../data/cities/index.js';
+import { BALANCE } from '../data/balance.js';
 
 const COORDS = { newyork: [40.71, -74.0], losangeles: [34.05, -118.24], chicago: [41.88, -87.63], miami: [25.76, -80.19], austin: [30.27, -97.74] };
 
@@ -24,10 +25,29 @@ export class Trips {
   constructor(sim) {
     this.sim = sim;
   }
+  /** Landing in another city: an old friend's open invitation there turns into a hosted stay. Returns the host or null. */
+  arrive(cityId) {
+    const sim = this.sim;
+    const st = sim.state;
+    const msg = st.trip && sim.rel.invite(cityId);
+    if (!msg) return null;
+    msg.used = true;
+    st.trip.host = msg.from;
+    st.trip.hosted = 0;
+    st.stats.friendVisits = (st.stats.friendVisits || 0) + 1;
+    sim.rel.add(msg.from, 6);
+    sim.achievements?.check();
+    return sim.rel.npc(msg.from);
+  }
   daily(sim) {
     const t = sim.state.trip;
     if (!t) return;
-    // the hotel bills every night you are away
+    // an old friend covers the first few nights; after that the hotel bills every night you are away
+    if (t.host && (t.hosted || 0) < BALANCE.social.hostNights) {
+      t.hosted = (t.hosted || 0) + 1;
+      sim.rel.add(t.host, 1.5);
+      return;
+    }
     sim.finance.charge(hotelRate(t.cityId), 'housing', `Hotel night · ${hotelName(t.cityId)}`);
   }
 }

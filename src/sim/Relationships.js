@@ -82,6 +82,35 @@ export class Relationships {
     }
     return out;
   }
+  /** A long-distance friend you can see in person today: you are in their city, or they are in yours. */
+  inTown(npc) {
+    if (!npc?.away) return true;
+    const st = this.sim.state;
+    return st.trip?.cityId === npc.away || this.rel(npc.id)?.visitDay === this.sim.day;
+  }
+  /** An open invitation to stay with an old friend in their city (a 'invite' message not yet used or expired). */
+  invite(cityId) {
+    const day = this.sim.day;
+    return this.sim.state.messages.find((m) => m.kind === 'invite' && !m.used && m.city === cityId && m.until >= day) || null;
+  }
+  /** An old friend asks you to come and see them (sim/Trips.js puts you up when you fly in). */
+  inviteVisit(id) {
+    const n = this.npc(id);
+    if (!n?.away || this.invite(n.away)) return false;
+    const st = this.sim.state;
+    this.message(id, pick(this.sim.rng, [`Come visit ${n.awayName}! I'll sort your hotel with my points — fly in any time in the next ${S.inviteDays} days.`, `Miss you! Fly out to ${n.awayName} and your hotel is on me. Offer stands for ${S.inviteDays} days.`, `${n.awayName} isn't the same without you. Visit soon? I'll cover the hotel.`]), { kind: 'invite', city: n.away, until: this.sim.day + S.inviteDays });
+    st.stats.invites = (st.stats.invites || 0) + 1;
+    return true;
+  }
+  /** An old friend is in town today: hangouts open up for the day. */
+  visitYou(id) {
+    const n = this.npc(id);
+    const r = this.rel(id);
+    if (!n?.away || !r || this.sim.state.trip) return false;
+    r.visitDay = this.sim.day;
+    this.message(id, pick(this.sim.rng, [`Surprise — I'm in ${this.sim.city.name} today! Free to hang out?`, `Landed in ${this.sim.city.name} for the day. Coffee? Dinner? Both?`, `In town for work until tonight. Let's catch up!`]), { kind: 'visitor' });
+    return true;
+  }
   /** A call to a long-distance friend: once a day, keeps the friendship warm. */
   call(id) {
     const r = this.rel(id);
@@ -214,12 +243,13 @@ export class Relationships {
     const sim = this.sim;
     const npc = this.npc(id);
     const r = this.rel(id);
-    if (npc?.away) return { reason: `${npc.first} lives in ${npc.awayName} — call or text to stay close.` };
+    const visiting = npc?.away && this.inTown(npc);
+    if (npc?.away && !visiting) return { reason: `${npc.first} lives in ${npc.awayName} — call or text to stay close.` };
     const hour = hourOf(sim.state.time.total);
     const where = this.where(npc);
     if (!r || relLevel(r.score) < 1) return { reason: 'Get to know them a little first.' };
     if (r.hangDay === sim.day) return { reason: 'You already hung out today.' };
-    if (where.kind === 'work') return { reason: `${npc.first} is working right now.` };
+    if (!visiting && where.kind === 'work') return { reason: `${npc.first} is working right now.` };
     const h24 = hour < 5 ? hour + 24 : hour;
     return { options: Object.keys(HANGOUTS).filter((k) => h24 >= HANGOUTS[k][6][0] && h24 < HANGOUTS[k][6][1]) };
   }
@@ -324,8 +354,24 @@ export class Relationships {
       const r = st.relationships[n.id];
       if (!r) continue;
       if (r.score > S.levels[1] && r.lastDay < day - 2 && st.flags.partner !== n.id) r.score = Math.max(S.levels[1], r.score - decay);
-      const lvl = relLevel(r.score);
-      if (lvl < 2) continue;
+      this.dailyFriend(sim, day, n, r);
+    }
+    // friends in a city you left drift faster unless you call, text or visit
+    for (const n of this.away()) {
+      const r = st.relationships[n.id];
+      if (r.score > S.levels[1] && r.lastDay < day - 4 && st.flags.partner !== n.id) r.score = Math.max(S.levels[1], r.score - decay * S.awayDrift);
+      if (relLevel(r.score) < 2) continue;
+      const roll = sim.rng();
+      if (roll < S.awayInvite) this.inviteVisit(n.id);
+      else if (roll < S.awayInvite + S.awayVisit && !st.trip && r.visitDay !== day) this.visitYou(n.id);
+      else if (roll < S.awayInvite + S.awayVisit + 0.04) this.message(n.id, pick(sim.rng, [`How is life in ${sim.city.name}? ${n.awayName} misses you.`, 'Walked past our old spot today and thought of you.', 'Call me when you get a minute — so much news!']));
+    }
+  }
+  dailyFriend(sim, day, n, r) {
+    const st = sim.state;
+    const lvl = relLevel(r.score);
+    if (lvl < 2) return;
+    {
       const roll = sim.rng();
       if (roll < 0.07) this.message(n.id, pick(sim.rng, ['Party tonight — you in? 🎉', 'A few of us are getting together tonight. Come!', 'Rooftop thing tonight. Bring yourself.']), { kind: 'party', day });
       else if (roll < 0.11) this.message(n.id, pick(sim.rng, ['How is the grind going?', 'Saw something that made me think of you 😄', 'We should catch up soon.']));

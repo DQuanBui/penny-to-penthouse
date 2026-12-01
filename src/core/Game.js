@@ -486,7 +486,9 @@ export class Game {
       this.map.setWaypoint(st.trip ? this.city.placeById.hotel : this.homePlace());
     });
     card.remove();
-    this.events.emit('toast', st.trip ? { icon: '🛬', title: `Welcome to ${dest.name}!`, text: `Your room is booked at ${this.city.placeById.hotel?.name}. Follow the waypoint. Fly home from the airport any time.`, kind: 'good', long: true } : { icon: '🏠', title: 'Home sweet home', text: `Back in ${dest.name}.`, kind: 'good' });
+    const host = this.sim.trips.arrive(cityId);
+    if (host) this.events.emit('toast', { icon: '🤗', title: `${host.first} meets you at arrivals`, text: `Your first ${BALANCE.social.hostNights} hotel nights are on ${host.first}. Hang out from Contacts while you're here.`, kind: 'good', long: true });
+    else this.events.emit('toast', st.trip ? { icon: '🛬', title: `Welcome to ${dest.name}!`, text: `Your room is booked at ${this.city.placeById.hotel?.name}. Follow the waypoint. Fly home from the airport any time.`, kind: 'good', long: true } : { icon: '🏠', title: 'Home sweet home', text: `Back in ${dest.name}.`, kind: 'good' });
     this.saveNow(true);
   }
 

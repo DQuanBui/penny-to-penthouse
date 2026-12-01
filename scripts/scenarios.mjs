@@ -930,6 +930,56 @@ export const scenarios = {
     }
   },
   /** Relocation: move from New York to Chicago with a job transfer; money, investments and friends come along. */
+  async oldfriends({ page, shot, wait }) {
+    await startLife(page, wait);
+    // a best friend from Chicago (as if you had moved away): drift, visit, invitation, hosted stay
+    const r1 = await page.evaluate(() => {
+      const g = window.__game;
+      const st = g.state;
+      const rel = g.sim.rel;
+      st.time.total = g.sim.day * 1440 + 12 * 60;
+      st.money.checking = 5000;
+      st.relationships.ch_walt = { score: 84, met: 0, lastDay: g.sim.day - 10, today: 0, todayDay: -1, hangDay: -1 };
+      const away = rel.away().map((n) => n.id);
+      const before = rel.score('ch_walt');
+      const save = g.sim.rng;
+      g.sim.rng = () => 0.99;
+      rel.daily(g.sim, g.sim.day);
+      g.sim.rng = save;
+      const drift = +(before - rel.score('ch_walt')).toFixed(2);
+      const closed = rel.hangoutOptions('ch_walt').reason || '';
+      const visited = rel.visitYou('ch_walt');
+      const opts = rel.hangoutOptions('ch_walt').options || [];
+      const hang = opts.includes('coffee') ? rel.hangout('ch_walt', 'coffee').ok : false;
+      const invited = rel.inviteVisit('ch_walt');
+      const twice = rel.inviteVisit('ch_walt');
+      g.phone.open('contacts');
+      return { away, drift, closed, visited, opts, hang, invited, twice };
+    });
+    console.log('oldfriends', JSON.stringify(r1));
+    if (!r1.away.includes('ch_walt') || !(r1.drift > 0.6) || !/lives in/i.test(r1.closed) || !r1.visited || !r1.hang || !r1.invited || r1.twice) throw new Error('old friend drift / visit / invite broken');
+    await page.click('.seg-btn:has-text("Messages")');
+    await wait(500);
+    const inbox = await page.evaluate(() => document.querySelector('.phone')?.innerText || '');
+    if (!/Plan the trip/.test(inbox) || !/Meet up with/.test(inbox)) throw new Error('inbox has no trip / meet-up buttons');
+    await shot('oldfriends-inbox');
+    await page.evaluate(() => window.__game.travelTo('chicago', 60));
+    await page.waitForFunction(() => window.__game.city.cfg.id === 'chicago' && !window.__game.fading, null, { timeout: 120000 * SLOW });
+    await wait(1200);
+    const r2 = await page.evaluate(() => {
+      const g = window.__game;
+      const st = g.state;
+      const cash = st.money.checking;
+      g.sim.trips.daily(g.sim);
+      const free = st.money.checking === cash;
+      const inTown = g.sim.rel.inTown(g.sim.rel.npc('ch_walt'));
+      return { host: st.trip?.host, free, inTown, ach: st.achievements.worth_the_trip != null, used: st.messages.find((m) => m.kind === 'invite')?.used };
+    });
+    console.log('hosted', JSON.stringify(r2));
+    if (r2.host !== 'ch_walt' || !r2.free || !r2.inTown || !r2.ach || !r2.used) throw new Error('hosted stay broken');
+    await shot('oldfriends-chicago');
+  },
+
   async relocate({ page, shot, wait }) {
     await startLife(page, wait);
     const before = await page.evaluate(() => {

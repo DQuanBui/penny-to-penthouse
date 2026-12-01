@@ -192,6 +192,11 @@ export const BALANCE = {
   social: {
     levels: [0, 20, 50, 80], // stranger, acquaintance, friend, best friend
     decayPerDay: 0.6, // relationship points lost per day without contact (above acquaintance)
+    awayDrift: 1.5, // friends in a city you left fade this much faster (after 4 quiet days)
+    awayInvite: 0.012, // daily chance an old friend invites you to visit (free hotel for hostNights)
+    awayVisit: 0.01, // daily chance an old friend is in your city for the day
+    inviteDays: 10,
+    hostNights: 3,
     chat: 4,
     joke: 6,
     compliment: 5,

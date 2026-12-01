@@ -44,7 +44,7 @@ export const ContactsApp = {
         'div.sec',
         known.map((n) => {
           const s = rel.score(n.id);
-          return row({ icon: REL_ICONS[relLevel(s)], title: n.name, sub: `${n.job} · ${n.away ? `📍 ${n.awayName} · long distance` : game.npcs.whereText(n)}`, right: Math.round(s), onclick: () => ((this.open = n.id), refresh()) });
+          return row({ icon: REL_ICONS[relLevel(s)], title: n.name, sub: `${n.job} · ${n.away ? (rel.inTown(n) ? `📍 In ${state.trip?.cityId === n.away ? n.awayName : 'town'} with you today` : `📍 ${n.awayName} · long distance`) : game.npcs.whereText(n)}`, right: Math.round(s), onclick: () => ((this.open = n.id), refresh()) });
         }),
       ),
     );
@@ -60,7 +60,7 @@ export const ContactsApp = {
     root.append(
       btn('‹ All contacts', () => ((this.open = null), refresh()), 'small'),
       h('div.card.hero', h('div.big', n.name), h('div.muted.small', `${n.job} · ${PERSONALITY[n.personality].label} · age ${n.age}`), h('div.muted.small', `Likes: ${n.interests.join(', ')}`), relBar(r.score)),
-      n.away ? row({ icon: '📍', title: `Lives in ${n.awayName}`, sub: 'Long distance now: texts and calls keep the friendship alive.' }) : row({ icon: '📍', title: game.npcs.whereText(n), sub: 'Find them in person for a real conversation.' }),
+      n.away ? row({ icon: '📍', title: `Lives in ${n.awayName}`, sub: rel.inTown(n) ? `You are in the same city today — make it count.` : 'Long distance now: texts and calls keep the friendship alive. Quiet friendships fade faster across the miles.' }) : row({ icon: '📍', title: game.npcs.whereText(n), sub: 'Find them in person for a real conversation.' }),
       section(
         'Stay in touch',
         n.away
@@ -122,10 +122,25 @@ export const ContactsApp = {
                     }, 'small primary')
                   : h('div.muted.small', 'Starts this evening — come back after 5 PM.')
                 : h('div.muted.small', 'This invite has expired.')
-            : null,
+            : m.kind === 'invite'
+              ? m.used
+                ? h('div.good.small', 'You went. Worth every mile.')
+                : m.until >= sim.day
+                  ? state.trip?.cityId === m.city
+                    ? h('div.muted.small', 'You are already here — fly home and back to take them up on it.')
+                    : btn(`🛫 Plan the trip · GPS to the airport (${m.until - sim.day} days left)`, () => {
+                        if (game.city.placeById.airport) game.map.setWaypoint(game.city.placeById.airport);
+                        game.phone.close();
+                        game.events.emit('toast', { icon: '🛫', title: 'Waypoint set', text: `Fly to ${n.awayName} from the airport. ${n.first} covers your first hotel nights.`, kind: 'info' });
+                      }, 'small primary')
+                  : h('div.muted.small', 'This invite has expired.')
+              : m.kind === 'visitor'
+                ? m.day === sim.day && n
+                  ? btn(`👋 Meet up with ${n.first}`, () => ((this.tab = 'people'), (this.open = n.id), refresh()), 'small primary')
+                  : h('div.muted.small', `${n ? n.first : 'They'} flew home.`)
+                : null,
         ),
       );
     }
-    void refresh;
   },
 };
