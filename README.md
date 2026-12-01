@@ -43,15 +43,18 @@ Penny to Penthouse is a 3D third-person life simulation that runs in your browse
 - **Needs and mood** — Energy, Hunger, Hygiene, Fun, Social and Health shape how well you work and earn.
 - **Careers** — 7 ladders (Tech, Finance, Healthcare, Creative, Trades, Hospitality, Real Estate) with interviews, shifts, promotions, raises and 7 mini-games. Side hustles any time.
 - **Entrepreneurship** — start a food truck, café, app startup, clothing brand or property-management firm; hire, market, expand, sell — or go bust.
-- **Deep personal finance** — checking and savings, budget and net-worth chart, progressive income tax, credit score and credit card, amortised loans, an investing app (index fund, 10 fictional stocks, bonds, crypto, market regimes and news), and real estate with mortgages, property tax, tenants and repairs.
+- **Deep personal finance** — checking and savings, budget and net-worth chart, progressive income tax with a yearly return (file it yourself, pay a preparer, or let a finance-savvy friend find your deductions — miss the deadline and pay a penalty), credit score and credit card, amortised loans, an investing app (index fund, 10 fictional stocks, bonds, crypto, market regimes and news), and real estate with mortgages, property tax, tenants and repairs.
 - **Homes and build mode** — rent or buy from a room to a penthouse (two-storey homes have a spiral staircase; malls, offices, restaurants, libraries and museums have a real staircase to an upper floor); place furniture on a grid, add walls, floors, paint and windows; style score lifts mood, popularity and parties.
-- **People** — 160+ named residents with jobs, schedules and personalities. Chat, joke, hang out, date, find a roommate; friends bring referrals, discounts and party invites.
+- **People** — 160+ named residents with jobs, schedules and personalities. Chat, joke, hang out, find a roommate; friends bring referrals, discounts and party invites. Friends you leave behind when you move drift apart unless you call — and invite you to visit (they cover the hotel) or fly in to see you.
+- **Romance** — date, become partners, move in together (rent or mortgage and utilities split 50/50), propose with a ring and plan a courthouse, backyard or ballroom wedding with your friends.
+- **Life Story and retirement** — a timeline of your life, city rankings and a Legacy Score; retire at 62 (or early at $1M) and pass one perk — an inheritance, a mentor's skill, the family name or old connections — to your next life.
 - **Popularity** — post from landmarks, go viral, land brand deals, throw house parties, unlock VIP tables.
 - **Getting around** — walk, run, transit, taxis, or buy a car and drive it through traffic.
-- **Goals, rankings and achievements** — life goals, 40 achievements, and city and national leaderboards against 100 AI rivals whose fortunes grow over time.
+- **Goals, rankings and achievements** — three daily challenges with a streak, life goals, a gallery of 44 achievements, and city and national leaderboards against 100 AI rivals whose fortunes grow over time.
 - **Life events** — 30 of them: job offers, market crashes, inheritances, jury duty, weddings, scams, heat waves, a stray dog and more, each with choices that matter.
-- **The phone** — Bank, Invest, Homes, Jobs, Learn, Gigs, Ventures, Contacts, Pulse, News, Goals, Rankings, Calendar, Map and Settings.
+- **The phone** — Bank (with Taxes), Invest, Analytics (net worth trend, savings rate, where your money sits, a 12-month forecast), Homes, Jobs, Learn, Gigs, Ventures, Contacts, Pulse, News, Goals, Rankings, Calendar, Map and Settings.
 - **Saves** — 3 slots, autosave, export/import as a JSON file, and a Hall of Fame across lives.
+- **Controllers and accessibility** — rebind every action key, or play with a gamepad (left stick walks, right stick looks); colour-blind palettes, high-contrast HUD, reduced motion, longer notifications, a run toggle, and notifications announced to screen readers.
 - **Plays on phones and tablets** — touch controls with a floating joystick, drag to look, pinch to zoom and big buttons for Use, Jump, Run, Phone and Map; the HUD and phone resize for small screens (Settings → Touch controls, or add ?touch=1 to the URL).
 - **Everything is procedural** — no downloaded art or audio (the anime characters are built in code too; the optional GLB loader still accepts your own models): the city, characters, furniture, textures, sound effects and music are generated at runtime.
 
@@ -77,6 +80,8 @@ Penny to Penthouse is a 3D third-person life simulation that runs in your browse
 | W / S, A / D (in a car) | Throttle / brake, steer |
 | Esc | Pause, or close the current screen |
 
+Every key can be changed in **Pause → Controls** (click a key, press the new one). With a **gamepad**: left stick walk/drive, right stick look, A jump, X interact, Y vehicle, RB phone, LB map, RT run, D-pad ↑/↓ zoom, Start pause, B back.
+
 The optional "First Day" tutorial walks you through the first few minutes.
 
 ## Run it locally
@@ -99,6 +104,7 @@ Other commands:
 | `npm run preview` | Serve the production build locally |
 | `npm run sim` | Headless balance check: plays 7 strategies for 5 in-game years and prints net worth (`npm run sim 8 newyork` for 8 years in New York) |
 | `npm run smoke <scenario>` | Automated browser test with screenshots (needs `npm run dev` running and Edge or Chrome installed) |
+| `npm run smoke:all` | Every smoke scenario with a pass/fail summary (`JOBS=1` is fastest on most machines: software WebGL is CPU-bound; `ONLY=a,b`, `SKIP=perf`) |
 
 In development builds, **F1** opens a debug panel (money, time, skills, teleport, events).
 
