@@ -12,6 +12,7 @@ import { hourOf } from '../core/Clock.js';
 import { mod, skillLevel, addSkill } from './Player.js';
 import { addNeed } from './Needs.js';
 import { priceOf } from './Activities.js';
+import { STAGES, STAGE_BY_ID, WEDDINGS, HOUSEHOLD } from '../data/romance.js';
 
 const S = BALANCE.social;
 export const REL_LEVELS = ['Stranger', 'Acquaintance', 'Friend', 'Best friend'];
@@ -86,6 +87,7 @@ export class Relationships {
   inTown(npc) {
     if (!npc?.away) return true;
     const st = this.sim.state;
+    if (this.livesWith() === npc.id) return true;
     return st.trip?.cityId === npc.away || this.rel(npc.id)?.visitDay === this.sim.day;
   }
   /** An open invitation to stay with an old friend in their city (a 'invite' message not yet used or expired). */
@@ -267,7 +269,8 @@ export class Relationships {
     const r = this.rel(id, true);
     r.hangDay = sim.day;
     r.hangouts = (r.hangouts || 0) + 1;
-    const delta = S.hangout * mul * mod(st, 'relGain');
+    if (r.stage) r.dates = (r.dates || 0) + 1;
+    const delta = S.hangout * mul * mod(st, 'relGain') * (r.stage ? HOUSEHOLD.dateMul : 1);
     this.add(id, delta);
     sim.bus.emit('hangout', { id, kind });
     return { ok: true, delta, cost, minutes };
@@ -294,6 +297,8 @@ export class Relationships {
     const chance = 0.25 + (r.score - 50) * 0.012 + skillLevel(sim.state, 'charisma') * 0.04;
     if (sim.rng() < chance) {
       r.dating = true;
+      r.stage = 'dating';
+      r.stageDay = sim.day;
       this.add(id, 8);
       return { ok: true, text: `${this.npc(id).first} smiles. "I would like that."` };
     }
@@ -301,13 +306,94 @@ export class Relationships {
     return { ok: false, text: '"I think we are better as friends."' };
   }
   makePartner(id) {
-    const st = this.sim.state;
+    return this.nextStage(id).ok;
+  }
+
+  /** Where you are on the romance path with this person (data/romance.js STAGES), or null. */
+  stageOf(id) {
     const r = this.rel(id);
-    if (!r?.dating || r.score < 85) return false;
+    if (!r) return null;
+    if (!r.stage && this.sim.state.flags.partner === id) r.stage = 'partner'; // older saves
+    if (!r.stage && r.dating) r.stage = 'dating';
+    return r.stage ? STAGE_BY_ID[r.stage] : null;
+  }
+  /** The partner you share a home with (stage 'together' or later), or null. */
+  livesWith() {
+    const id = this.sim.state.flags.partner;
+    const s = id && this.stageOf(id);
+    return s && s.index >= STAGE_BY_ID.together.index ? id : null;
+  }
+  /** The next step on the romance path: { stage, ok, reason, cost } or null when there is none. */
+  nextStep(id) {
+    const st = this.sim.state;
+    const cur = this.stageOf(id);
+    if (!cur || cur.index >= STAGES.length - 1) return null;
+    if (st.flags.partner && st.flags.partner !== id) return null;
+    const next = STAGE_BY_ID[STAGES[cur.index + 1].id];
+    const r = this.rel(id);
+    const need = next.needs || {};
+    const days = this.sim.day - (r.stageDay ?? r.met ?? 0);
+    const cost = next.ring ? Math.round(next.ring * (this.sim.city.priceIndex || 1)) : 0;
+    let reason = null;
+    if (need.score && r.score < need.score) reason = `grow closer (${Math.round(r.score)} / ${need.score})`;
+    else if (need.dates && (r.dates || 0) < need.dates) reason = `hang out together more (${r.dates || 0} / ${need.dates} dates)`;
+    else if (need.days && days < need.days) reason = `give it time (${need.days - days} more day${need.days - days > 1 ? 's' : ''})`;
+    else if (next.home && (st.home.type === 'couch' || st.trip)) reason = 'you need a place of your own first';
+    else if (cost && st.money.checking < cost) reason = `save up for the ring (${fmtMoney(cost)})`;
+    return { stage: next, ok: !reason, reason, cost };
+  }
+  /** Take the next step (not the wedding: see wed()). */
+  nextStage(id) {
+    const sim = this.sim;
+    const st = sim.state;
+    const nx = this.nextStep(id);
+    if (!nx?.ok || nx.stage.wedding) return { ok: false, text: nx?.reason ? `"Maybe soon — ${nx.reason}."` : '"Not yet."' };
+    if (nx.cost && !sim.finance.spend(nx.cost, 'shopping', 'Engagement ring')) return { ok: false, text: '"Maybe soon."' };
+    const r = this.rel(id);
+    r.stage = nx.stage.id;
+    r.stageDay = sim.day;
     st.flags.partner = id;
-    st.flags.moodBoost = 6;
-    this.sim.bus.emit('toast', { icon: '💞', title: `You and ${this.npc(id).first} are partners`, text: 'Life is better shared: a lasting mood boost.', kind: 'good', long: true });
-    return true;
+    st.flags.moodBoost = Math.max(st.flags.moodBoost || 0, HOUSEHOLD.moodBoost[nx.stage.id] || 6);
+    if (nx.stage.home) st.home.roommate = null; // your partner takes the spare room's share
+    this.add(id, 4);
+    (st.stats.romance ||= {})[nx.stage.id] = sim.day;
+    sim.bus.emit('toast', { icon: nx.stage.icon, title: `${this.npc(id).first} and you: ${nx.stage.label.toLowerCase()}`, text: nx.stage.toast || '', kind: 'good', long: true });
+    sim.achievements?.check();
+    return { ok: true, text: nx.stage.line };
+  }
+  weddingCost(w) {
+    return Math.round(w.cost * (this.sim.city.priceIndex || 1));
+  }
+  /** The wedding: pay for it, invite your closest friends, and you are married. */
+  wed(id, weddingId) {
+    const sim = this.sim;
+    const st = sim.state;
+    const w = WEDDINGS.find((x) => x.id === weddingId);
+    const nx = this.nextStep(id);
+    if (!w || !nx?.ok || !nx.stage.wedding) return { ok: false, text: nx?.reason ? `"Let's wait — ${nx.reason}."` : '"Not yet."' };
+    if (!sim.finance.spend(this.weddingCost(w), 'fun', `Wedding — ${w.name}`)) return { ok: false, text: '"We can do something smaller."' };
+    sim.advance(360, { rates: { social: 14, fun: 12, energy: -4 }, noCollapse: true });
+    const guests = this.known(2).filter((n) => n.id !== id && !n.away).slice(0, w.guests);
+    for (const n of guests) this.add(n.id, 5);
+    const r = this.rel(id);
+    r.stage = 'married';
+    r.stageDay = sim.day;
+    r.score = 100;
+    st.flags.moodBoost = Math.max(st.flags.moodBoost || 0, w.mood);
+    st.social.followers += w.followers;
+    (st.stats.romance ||= {}).married = sim.day;
+    st.stats.wedding = { day: sim.day, kind: w.id, guests: guests.length, with: id };
+    sim.bus.emit('toast', { icon: '💒', title: `You married ${this.npc(id).first}!`, text: `${w.name} · ${guests.length} friends came.`, kind: 'good', long: true });
+    sim.achievements?.check();
+    return { ok: true, text: `"Best day of my life." ${w.icon}`, guests: guests.length, followers: w.followers };
+  }
+  /** Living together in a home you own: your partner pays their half of the mortgage. */
+  monthly(sim) {
+    const id = this.livesWith();
+    const st = sim.state;
+    if (!id || !st.home.owned || !st.home.propertyId) return;
+    const loan = st.loans.find((l) => l.propertyId === st.home.propertyId);
+    if (loan) sim.finance.earn(Math.round(loan.payment * HOUSEHOLD.share), 'household', `${this.npc(id)?.first || 'Partner'}'s half of the mortgage`);
   }
   makeRoommate(id) {
     const st = this.sim.state;

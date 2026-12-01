@@ -59,7 +59,7 @@ export const ContactsApp = {
     const ho = rel.hangoutOptions(n.id);
     root.append(
       btn('‹ All contacts', () => ((this.open = null), refresh()), 'small'),
-      h('div.card.hero', h('div.big', n.name), h('div.muted.small', `${n.job} · ${PERSONALITY[n.personality].label} · age ${n.age}`), h('div.muted.small', `Likes: ${n.interests.join(', ')}`), relBar(r.score)),
+      h('div.card.hero', h('div.big', n.name), h('div.muted.small', `${n.job} · ${PERSONALITY[n.personality].label} · age ${n.age}`), h('div.muted.small', `Likes: ${n.interests.join(', ')}`), relBar(r.score), rel.stageOf(n.id) ? h('div.small', `${rel.stageOf(n.id).icon} ${rel.stageOf(n.id).label}${rel.nextStep(n.id) ? ` · next: ${rel.nextStep(n.id).stage.action.toLowerCase()}${rel.nextStep(n.id).ok ? ' (ask in person)' : ` — ${rel.nextStep(n.id).reason}`}` : ''}`) : null),
       n.away ? row({ icon: '📍', title: `Lives in ${n.awayName}`, sub: rel.inTown(n) ? `You are in the same city today — make it count.` : 'Long distance now: texts and calls keep the friendship alive. Quiet friendships fade faster across the miles.' }) : row({ icon: '📍', title: game.npcs.whereText(n), sub: 'Find them in person for a real conversation.' }),
       section(
         'Stay in touch',

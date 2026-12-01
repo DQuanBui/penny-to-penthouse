@@ -980,6 +980,69 @@ export const scenarios = {
     await shot('oldfriends-chicago');
   },
 
+  async romance({ page, shot, wait }) {
+    await startLife(page, wait);
+    // dating → partners → living together (shared household) → engaged → married
+    const r = await page.evaluate(() => {
+      const g = window.__game;
+      const st = g.state;
+      const rel = g.sim.rel;
+      const sim = g.sim;
+      st.time.total = sim.day * 1440 + 12 * 60;
+      st.money.checking = 80000;
+      if (st.home.type === 'couch') Object.assign(st.home, { type: 'room', rent: 900 });
+      const id = rel.all[0].id;
+      rel.add(id, 70);
+      const rng = sim.rng;
+      sim.rng = () => 0;
+      const asked = rel.askDate(id).ok;
+      sim.rng = rng;
+      const out = { asked, stages: [rel.stageOf(id)?.id] };
+      const R = rel.rel(id);
+      out.wait1 = rel.nextStep(id)?.reason;
+      R.score = 90;
+      for (let i = 0; i < 2; i++) {
+        R.hangDay = -1;
+        rel.hangout(id, 'coffee');
+      }
+      out.dates = R.dates;
+      out.partner = rel.nextStage(id).ok;
+      out.stages.push(rel.stageOf(id)?.id);
+      out.tooSoon = rel.nextStep(id)?.reason;
+      const rentBefore = sim.finance.rentShare();
+      R.dates = 4;
+      R.stageDay -= 10;
+      R.score = 95;
+      out.together = rel.nextStage(id).ok;
+      out.stages.push(rel.stageOf(id)?.id);
+      out.rentShare = [rentBefore, sim.finance.rentShare()];
+      out.utilShared = /your share/.test(sim.finance.monthlyBills().find((b) => /Utilities/.test(b.label))?.label || '');
+      out.livesWith = rel.livesWith() === id;
+      R.dates = 6;
+      R.stageDay -= 21;
+      const cash = st.money.checking;
+      out.engaged = rel.nextStage(id).ok;
+      out.ring = Math.round(cash - st.money.checking);
+      out.stages.push(rel.stageOf(id)?.id);
+      out.tooEarly = rel.wed(id, 'backyard').ok;
+      R.stageDay -= 7;
+      const w = rel.wed(id, 'backyard');
+      out.wed = w.ok;
+      out.stages.push(rel.stageOf(id)?.id);
+      out.ach = st.achievements.happily_ever_after != null;
+      g.phone.open('homes');
+      window.__partner = id;
+      return out;
+    });
+    console.log('romance', JSON.stringify(r));
+    if (!r.asked || r.stages.join() !== 'dating,partner,together,engaged,married' || !/grow closer/.test(r.wait1 || '') || r.dates !== 2 || !/give it time|hang out/.test(r.tooSoon || '')) throw new Error('romance stages broken');
+    if (r.rentShare[1] !== 0.5 || !r.utilShared || !r.livesWith || !(r.ring > 1000) || r.tooEarly || !r.wed || !r.ach) throw new Error('household / ring / wedding broken');
+    await wait(600);
+    const homes = await page.evaluate(() => document.querySelector('.phone')?.innerText || '');
+    if (!/Living with/.test(homes)) throw new Error('Homes app does not show the shared household');
+    await shot('romance-homes');
+  },
+
   async relocate({ page, shot, wait }) {
     await startLife(page, wait);
     const before = await page.evaluate(() => {

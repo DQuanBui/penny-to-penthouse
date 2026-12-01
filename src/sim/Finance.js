@@ -1,5 +1,6 @@
 // Money: accounts, transactions, monthly budget, recurring bills, net worth.
 import { BALANCE } from '../data/balance.js';
+import { HOUSEHOLD } from '../data/romance.js';
 import { calendar, dayOf } from '../core/Clock.js';
 import { HOME_BY_ID, rentFor } from '../data/homes.js';
 import { fmtMoney } from '../core/utils.js';
@@ -15,6 +16,7 @@ export const CATEGORIES = {
   rent_income: { name: 'Rent collected', icon: '🔑', income: true },
   investment: { name: 'Investments', icon: '📈', income: true },
   gift: { name: 'Gifts & windfalls', icon: '🎁', income: true },
+  household: { name: 'Household share', icon: '🏡', income: true },
   other_in: { name: 'Other income', icon: '➕', income: true },
   // expenses
   rent: { name: 'Rent & mortgage', icon: '🏠' },
@@ -215,6 +217,11 @@ export class Finance {
   }
 
   // -------------------------------------------------------------- bills
+  /** The share of the rent you pay yourself (a roommate pays 45%, a partner you live with half). */
+  rentShare() {
+    if (this.sim.rel?.livesWith()) return 1 - HOUSEHOLD.share;
+    return this.sim.state.home.roommate ? 0.55 : 1;
+  }
   /** Recurring monthly bills as [{label, amount, cat, when:'first'|'mid'}]. */
   monthlyBills() {
     const st = this.sim.state;
@@ -224,9 +231,11 @@ export class Finance {
     const out = [];
     const home = st.home;
     const ht = HOME_BY_ID[home.type];
-    // a roommate covers 45% of the rent
-    if (!home.owned && home.rent > 0) out.push({ label: `Rent — ${ht.name}${home.roommate ? ' (your share)' : ''}`, amount: Math.round(home.rent * (home.roommate ? 0.55 : 1)), cat: 'rent', when: 'first', rent: true });
-    out.push({ label: 'Utilities', amount: Math.round(BALANCE.housing.utilitiesPerRoom * Math.max(1, ht.tier) * pi * (home.type === 'couch' ? 0.4 : 1)), cat: 'utilities', when: 'first' });
+    // a roommate covers 45% of the rent; a partner you live with splits rent and utilities
+    const pay = this.rentShare();
+    if (!home.owned && home.rent > 0) out.push({ label: `Rent — ${ht.name}${pay < 1 ? ' (your share)' : ''}`, amount: Math.round(home.rent * pay), cat: 'rent', when: 'first', rent: true });
+    const shared = this.sim.rel?.livesWith() ? 1 - HOUSEHOLD.share : 1;
+    out.push({ label: `Utilities${shared < 1 ? ' (your share)' : ''}`, amount: Math.round(BALANCE.housing.utilitiesPerRoom * Math.max(1, ht.tier) * pi * (home.type === 'couch' ? 0.4 : 1) * shared), cat: 'utilities', when: 'first' });
     out.push({ label: 'Phone plan', amount: Math.round(B.phone * pi), cat: 'phone', when: 'mid' });
     const insured = st.job && st.job.level >= 2;
     if (!insured) out.push({ label: 'Health insurance', amount: Math.round(B.healthInsurance * pi), cat: 'insurance', when: 'mid' });

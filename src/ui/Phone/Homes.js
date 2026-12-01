@@ -50,11 +50,11 @@ export const HomesApp = {
       const mort = hm.owned ? state.loans.find((l) => l.propertyId === hm.propertyId) : null;
       root.append(
         h('div.card.hero', h('div.muted.small', hm.owned ? 'You own this home' : 'You rent this home'), h('div.big', `${t.icon} ${t.name}`), h('div.muted.small', `${d.name} · ${t.size[0]}×${t.size[1]} m${t.floors > 1 ? ' · 2 floors' : ''}`), h('div.small', t.desc)),
-        hm.owned ? kv('Home value', fmtMoney(re.homeValue()), 'good') : kv('Rent', `${fmtMoney(Math.round(hm.rent * (hm.roommate ? 0.55 : 1)))} / month${hm.roommate ? ' (your share)' : ''}`),
+        hm.owned ? kv('Home value', fmtMoney(re.homeValue()), 'good') : kv('Rent', `${fmtMoney(Math.round(hm.rent * sim.finance.rentShare()))} / month${sim.finance.rentShare() < 1 ? ' (your share)' : ''}`),
         mort ? kv('Mortgage', `${fmtMoney(mort.payment)} / month · ${fmtMoney(mort.balance)} left`) : null,
         kv('Comfort', `${Math.round(t.comfort * 100)}%`),
         kv('Style score', String(Math.round(hm.styleScore || 0))),
-        hm.roommate ? kv('Roommate', sim.rel.npc(hm.roommate)?.name || '—') : null,
+        sim.rel.livesWith() ? kv('Living with', `${sim.rel.npc(sim.rel.livesWith())?.name || '—'} · household split 50/50`) : hm.roommate ? kv('Roommate', sim.rel.npc(hm.roommate)?.name || '—') : null,
         btn('📍 GPS home', () => (game.map.setWaypoint(place), phone.close()), 'small'),
         state.vehicles.length
           ? section(
