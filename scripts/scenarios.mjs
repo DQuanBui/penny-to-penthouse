@@ -1173,6 +1173,61 @@ export const scenarios = {
     await shot('lifestory-newlife');
   },
 
+  async challenges({ page, shot, wait }) {
+    await startLife(page, wait);
+    const r = await page.evaluate(() => {
+      const g = window.__game;
+      const st = g.state;
+      const sim = g.sim;
+      st.money.checking = 3000;
+      const ch = sim.challenges;
+      // force a known set for today, then meet each target
+      const D = ch.D;
+      D.ids = ['litter', 'save', 'ducks'];
+      D.base = { litter: st.flags.litterTotal || 0, save: st.money.savings, ducks: st.stats.ducksFed || 0 };
+      D.done = {};
+      const cash0 = st.money.checking;
+      st.flags.litterTotal = (st.flags.litterTotal || 0) + 5;
+      ch.check();
+      const one = Object.keys(D.done).length;
+      sim.finance.transfer('checking', 'savings', 150);
+      st.stats.ducksFed = (st.stats.ducksFed || 0) + 1;
+      ch.check();
+      const out = { one, all: ch.today().every((t) => t.done), streak: D.streak, paid: Math.round(st.money.checking - (cash0 - 150)), stats: st.stats.challenges };
+      // three more perfect days in a row grow the streak; a missed day resets it
+      for (let i = 0; i < 4; i++) {
+        st.time.total += 1440;
+        sim.daily();
+        for (const id of D.ids) D.done[id] = sim.day;
+        D.streak += i < 4 ? 1 : 0;
+        D.best = Math.max(D.best, D.streak);
+      }
+      sim.achievements.check();
+      out.roll = D.ids.length;
+      out.best = D.best;
+      out.ach = st.achievements.on_a_roll != null;
+      st.time.total += 1440 * 2;
+      sim.daily();
+      out.reset = D.streak;
+      g.phone.open('goals');
+      return out;
+    });
+    console.log('challenges', JSON.stringify(r));
+    if (r.one !== 1 || !r.all || r.streak !== 1 || r.paid < 30 || r.roll !== 3 || !r.ach || r.reset !== 0) throw new Error('daily challenges broken');
+    await wait(600);
+    const today = await page.evaluate(() => document.querySelector('.phone')?.innerText.replace(/\s+/g, ' ') || '');
+    if (!/Daily challenges/i.test(today) || !/Streak/.test(today)) throw new Error('Today tab missing');
+    await shot('challenges-today');
+    await page.click('.seg-btn:has-text("Achievements")');
+    await wait(400);
+    await page.click('.ach-tile >> nth=0');
+    await wait(400);
+    const gal = await page.evaluate(() => ({ tiles: document.querySelectorAll('.ach-tile').length, unlocked: document.querySelectorAll('.ach-tile:not(.locked)').length, detail: document.querySelector('.ach-detail')?.innerText.replace(/\s+/g, ' ') || '' }));
+    console.log('gallery', JSON.stringify(gal));
+    if (gal.tiles < 40 || gal.unlocked < 1 || !/Unlocked/.test(gal.detail)) throw new Error('achievements gallery broken');
+    await shot('challenges-gallery');
+  },
+
   async relocate({ page, shot, wait }) {
     await startLife(page, wait);
     const before = await page.evaluate(() => {

@@ -70,12 +70,14 @@ export const GoalsApp = {
   name: 'Goals',
   icon: '🎯',
   color: 'linear-gradient(135deg,#f43f5e,#be123c)',
-  tab: 'goals',
+  tab: 'today',
+  ach: null,
   render(root, { sim, state, refresh }) {
     const done = Object.keys(state.achievements).length;
     root.append(
       tabs(
         [
+          ['today', `Today${sim.challenges.today().every((t) => t.done) ? ' ✓' : ''}`],
           ['goals', 'Life goals'],
           ['ach', `Achievements ${done}/${ACHIEVEMENTS.length}`],
         ],
@@ -83,7 +85,27 @@ export const GoalsApp = {
         (t) => ((this.tab = t), refresh()),
       ),
     );
-    if (this.tab === 'goals') {
+    if (this.tab === 'today') {
+      sim.challenges.check();
+      const D = sim.challenges.D;
+      const list = sim.challenges.today();
+      const left = list.filter((t) => !t.done).length;
+      root.append(
+        h('div.card.hero', h('div.muted.small', 'Daily challenges'), h('div.big', left ? `${list.length - left} / ${list.length} done` : 'All done! 🎉'), h('div.muted.small', `🔥 Streak ${D.streak} day${D.streak === 1 ? '' : 's'} · best ${D.best} · new set at midnight`)),
+        h(
+          'div.sec',
+          list.map((t) =>
+            h(
+              'div.card.job' + (t.done ? '.done' : ''),
+              h('div.row.between', h('b', `${t.def.icon} ${t.def.name}`), t.done ? h('span.pill.trait', '✓ Done') : h('span.muted.small', `+${fmtMoney(sim.challenges.reward())}`)),
+              h('div.bar', h('div.bar-fill', { style: { width: t.pct * 100 + '%', background: t.done ? 'var(--good)' : 'var(--accent)' } })),
+              h('div.muted.small', t.def.money ? `${fmtMoney(Math.min(t.cur, t.def.target))} / ${fmtMoney(t.def.target)}` : `${+Math.min(t.cur, t.def.target).toFixed(1)} / ${t.def.target}`),
+            ),
+          ),
+        ),
+        h('div.tip', '💡 Finish all three for a bonus and keep your streak alive — five days in a row unlocks an achievement.'),
+      );
+    } else if (this.tab === 'goals') {
       const list = sim.goals.list();
       if (!list.length) root.append(empty('No life goals chosen for this life.'));
       for (const g of list) {
@@ -113,15 +135,20 @@ export const GoalsApp = {
         ),
       );
     } else {
+      // gallery: unlocked badges in the order you earned them, then the locked ones
+      const pick = ACHIEVEMENTS.find((a) => a.id === this.ach);
+      const sorted = [...ACHIEVEMENTS].sort((a, b) => (state.achievements[a.id] ?? 1e9) - (state.achievements[b.id] ?? 1e9));
       root.append(
+        h('div.bar', h('div.bar-fill', { style: { width: (done / ACHIEVEMENTS.length) * 100 + '%', background: 'linear-gradient(90deg,#ffd24a,#ff8a4a)' } })),
+        pick
+          ? h('div.card.ach-detail', h('div.ach-big', state.achievements[pick.id] != null ? pick.icon : '🔒'), h('div', h('b', pick.name), h('div.muted.small', pick.desc), h('div.small' + (state.achievements[pick.id] != null ? '.good' : '.muted'), state.achievements[pick.id] != null ? `Unlocked ${fmtDay(state.achievements[pick.id])}` : 'Locked')))
+          : h('div.muted.small', 'Tap a badge for details.'),
         h(
-          'div.sec',
-          [...ACHIEVEMENTS]
-            .sort((a, b) => (state.achievements[b.id] != null) - (state.achievements[a.id] != null))
-            .map((a) => {
-              const got = state.achievements[a.id];
-              return row({ icon: got != null ? a.icon : '🔒', title: a.name, sub: got != null ? `${a.desc} · ${fmtDay(got)}` : a.desc, cls: got != null ? '' : 'locked' });
-            }),
+          'div.ach-grid',
+          sorted.map((a) => {
+            const got = state.achievements[a.id] != null;
+            return h('button.ach-tile' + (got ? '' : '.locked') + (this.ach === a.id ? '.sel' : ''), { type: 'button', title: a.name, onclick: () => ((this.ach = a.id), refresh()) }, h('span.ach-icon', got ? a.icon : '🔒'), h('span.ach-name', a.name));
+          }),
         ),
       );
     }
