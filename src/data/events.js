@@ -133,16 +133,6 @@ export const LIFE_EVENTS = [
     ],
   },
   {
-    id: 'tax_refund', title: 'Tax refund', icon: '🧾', weight: 1.5, cooldown: 100,
-    when: (sim) => sim.state.stats.taxesPaid > 1500,
-    setup: (sim) => ({ amount: round(Math.min(2500, sim.state.stats.taxesPaid * (0.03 + sim.rng() * 0.04))) }),
-    text: (sim, c) => `You over-paid tax this year. A refund of ${fmtMoney(c.amount)} is on its way.`,
-    choices: [
-      { label: 'Pay down debt', run: (sim, c) => { sim.finance.earn(c.amount, 'other_in', 'Tax refund'); const l = [...sim.state.loans].sort((a, b) => b.apr - a.apr)[0]; if (sim.state.credit.card?.balance > 0) return 'Refund received — use it on your card in the Bank app before interest hits.'; if (l) { sim.loans.payExtra(l.id, c.amount); return `Straight onto your ${l.label.toLowerCase()}. Future-you says thanks.`; } return 'You have no debt, so it went into checking.'; } },
-      { label: 'Keep it in checking', run: (sim, c) => { sim.finance.earn(c.amount, 'other_in', 'Tax refund'); return 'A little breathing room this month.'; } },
-    ],
-  },
-  {
     id: 'lost_wallet', title: 'A wallet on the pavement', icon: '👛', weight: 1.5, cooldown: 40,
     setup: (sim) => ({ cash: round(40 + sim.rng() * 260) }),
     text: (sim, c) => `You find a wallet with ${fmtMoney(c.cash)} in cash and an ID inside.`,

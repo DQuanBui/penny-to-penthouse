@@ -1072,6 +1072,59 @@ export const scenarios = {
     if (!/In 12 months/.test(fc) || !/You keep saving \$1,/.test(fc)) throw new Error('forecast missing or wrong');
   },
 
+  async taxes({ page, shot, wait }) {
+    await startLife(page, wait);
+    const r1 = await page.evaluate(() => {
+      const g = window.__game;
+      const st = g.state;
+      const sim = g.sim;
+      st.money.checking = 20000;
+      sim.jobs.hire('tech', 1);
+      // one paycheck and one gig feed the year's record
+      st.job.accrued = 2000;
+      sim.jobs.payday();
+      const side = sim.finance.earnTaxed(1000, 'hustle', 'Test gig');
+      const cur = { ...st.tax.cur };
+      // a year of income closes into a return
+      Object.assign(st.tax.cur, { salary: 16000, side: 6000, withheld: 2600, mortgage: 5000 });
+      const day = Math.ceil((sim.day + 1) / 112) * 112;
+      sim.taxes.daily(sim, day);
+      const due = !!st.tax.due;
+      const self = sim.taxes.preview('self');
+      const pro = sim.taxes.preview('pro');
+      sim.rel.add('ny_marcus', 60);
+      const friend = sim.taxes.financeFriend()?.id;
+      g.phone.open('bank');
+      return { cur, side, due, self: self.balance, pro: pro.balance, proItemized: pro.itemized, friend };
+    });
+    console.log('taxes', JSON.stringify(r1));
+    if (!(r1.cur.salary >= 2000) || !(r1.cur.side >= 1000) || !(r1.cur.withheld > 0) || !r1.due || !(r1.pro > r1.self) || !r1.proItemized || r1.friend !== 'ny_marcus') throw new Error('tax record / return preview broken');
+    await page.click('.seg-btn:has-text("Taxes")');
+    await wait(600);
+    const tab = await page.evaluate(() => document.querySelector('.phone')?.innerText.replace(/\s+/g, ' ') || '');
+    await shot('taxes-tab');
+    if (!/File your return/i.test(tab) || !/Ask Marcus/.test(tab)) throw new Error('taxes tab missing the filing options');
+    await page.click('.slot:has-text("Ask Marcus") .btn');
+    await wait(600);
+    const r2 = await page.evaluate(() => {
+      const g = window.__game;
+      const st = g.state;
+      const sim = g.sim;
+      const filed = st.tax.history[0];
+      // next year: income with too little withheld, never filed -> the tax office files with a penalty
+      Object.assign(st.tax.cur, { salary: 9000, side: 20000, withheld: 900 });
+      const day = (st.tax.cur.year) * 112;
+      sim.taxes.daily(sim, day);
+      const dueDay = st.tax.due?.dueDay;
+      sim.taxes.daily(sim, dueDay + 1);
+      const late = st.tax.history[0];
+      return { filed: { method: filed?.method, balance: filed?.balance, friend: filed?.friend }, ach: st.achievements.on_the_books != null, late: { method: late.method, balance: late.balance, penalty: late.penalty }, due: st.tax.due };
+    });
+    console.log('filed', JSON.stringify(r2));
+    if (r2.filed.method !== 'friend' || r2.filed.friend !== 'Marcus' || !r2.ach || r2.late.method !== 'auto' || !(r2.late.balance < 0) || !(r2.late.penalty >= 50) || r2.due) throw new Error('filing / late penalty broken');
+    await shot('taxes-filed');
+  },
+
   async relocate({ page, shot, wait }) {
     await startLife(page, wait);
     const before = await page.evaluate(() => {

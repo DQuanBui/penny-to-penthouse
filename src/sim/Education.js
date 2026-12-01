@@ -47,6 +47,7 @@ export class Education {
     const cost = this.tuition(id);
     if (pay === 'loan') sim.loans.take('student', cost, `Student loan — ${p.name}`);
     else if (!sim.finance.spend(cost, 'education', `Tuition — ${p.name}`, { credit: false })) return false;
+    sim.taxes?.deduct('tuition', cost);
     this.e.enrolled = { id, done: 0, lastDay: -1 };
     sim.state.flags.scholarship = 0;
     sim.bus.emit('toast', { icon: p.icon, title: `Enrolled: ${p.name}`, text: `${p.sessions} classes at the college, one per day (8 AM–8 PM).${pay === 'loan' ? ` Financed with a ${fmtMoney(cost)} student loan.` : ''}`, kind: 'good', long: true });

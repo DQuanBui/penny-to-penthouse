@@ -86,6 +86,7 @@ export class Finance {
   earnTaxed(gross, cat, label) {
     const tax = Math.round(gross * BALANCE.tax.sideIncomeRate);
     this.sim.state.stats.taxesPaid += tax;
+    this.sim.taxes?.income('side', gross, tax);
     return this.earn(gross - tax, cat, label);
   }
 

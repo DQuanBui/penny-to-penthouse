@@ -82,6 +82,15 @@ export const BALANCE = {
       [Infinity, 0.39],
     ],
     sideIncomeRate: 0.12, // flat withholding on gigs / business draws
+    // annual return (sim/Taxes.js); deductions are on the annualized scale like the brackets
+    standard: 13000,
+    studentCap: 2500, // student-loan interest deduction cap
+    homeOffice: 0.1, // share of side income a pro (or Finance 3) deducts as costs
+    tuitionCredit: 0.2,
+    tuitionCreditCap: 800, // per game year
+    fileWithinDays: 28,
+    latePenalty: 0.1, // of what you owe when the tax office files for you
+    latePenaltyMin: 50,
   },
 
   // --- Housing: base monthly rent & purchase prices (× city & district index) -

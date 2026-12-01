@@ -231,6 +231,8 @@ function playDay(sim, strat) {
   const trace = process.env.TRACE && strat.name.startsWith(process.env.TRACE) && sim.state.seed === 11 && sim.day < (+process.env.TRACE_DAYS || 300);
   if (trace) console.log(`d${sim.day} wake ${hourOf(st.time.total).toFixed(1)}h E${st.needs.energy.toFixed(0)} H${st.needs.hunger.toFixed(0)} ${st.home.type} comfort ${homeComfort(st).toFixed(2)} job ${st.job?.career || '-'}:${st.job?.level ?? '-'} enrolled ${!!st.education.enrolled}`);
   eat(sim);
+  // tax season: file on time (a finance friend if there is one)
+  if (st.tax?.due) sim.taxes.file(sim.taxes.financeFriend() ? 'friend' : 'self');
   if (strat.social !== false && st.needs.hygiene < 60) doActivity(sim, 'shower', { atHome: true });
   jobHunt(sim, strat);
   // morning before the shift

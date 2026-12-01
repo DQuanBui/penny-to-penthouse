@@ -16,6 +16,7 @@ import { LifeEvents } from './LifeEvents.js';
 import { Garage } from './Garage.js';
 import { Pets } from './Pets.js';
 import { Trips } from './Trips.js';
+import { Taxes } from './Taxes.js';
 
 export function installSystems(sim) {
   sim.jobs = sim.use(new Jobs(sim));
@@ -33,6 +34,7 @@ export function installSystems(sim) {
   sim.garage = sim.use(new Garage(sim));
   sim.pets = sim.use(new Pets(sim));
   sim.trips = sim.use(new Trips(sim));
+  sim.taxes = sim.use(new Taxes(sim));
   sim.rivals = sim.use(new Rivals(sim));
   sim.rivals.init();
   sim.rankings = new Rankings(sim);

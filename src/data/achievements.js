@@ -43,6 +43,7 @@ export const ACHIEVEMENTS = [
   { id: 'bus_regular', name: 'Regular Rider', icon: '🚌', desc: 'Ride the city bus ten times.', check: (sim) => (sim.state.stats.busRides || 0) >= 10 },
   { id: 'long_distance', name: 'Long Distance', icon: '📞', desc: 'Call a friend who lives in another city five times.', check: (sim) => (sim.state.stats.calls || 0) >= 5 },
   { id: 'happily_ever_after', name: 'Happily Ever After', icon: '💒', desc: 'Get married.', check: (sim) => !!sim.state.stats.wedding },
+  { id: 'on_the_books', name: 'On the Books', icon: '🧾', desc: 'File a tax return before the deadline.', check: (sim) => (sim.state.stats.taxOnTime || 0) >= 1 },
   { id: 'worth_the_trip', name: 'Worth the Trip', icon: '🤗', desc: 'Fly out to stay with an old friend who invited you.', check: (sim) => (sim.state.stats.friendVisits || 0) >= 1 },
   { id: 'workhorse', name: 'Workhorse', icon: '⏱️', desc: 'Work 100 shifts.', check: (sim) => sim.state.stats.shifts >= 100 },
   { id: 'master', name: 'Mastery', icon: '🧠', desc: 'Bring any skill to level 10.', check: (sim) => Object.values(sim.state.skills).some((v) => v >= 9.999) },

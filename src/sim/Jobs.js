@@ -322,6 +322,7 @@ export class Jobs {
     const net = Math.round((gross - tax) * 100) / 100;
     j.accrued = 0;
     st.stats.taxesPaid += tax;
+    sim.taxes?.income('salary', gross, tax);
     st.stats.paychecks = (st.stats.paychecks || 0) + 1;
     sim.finance.earn(net, 'salary', `${final ? 'Final paycheck' : 'Paycheck'} — ${this.title()}`);
     sim.bus.emit('toast', { icon: '💸', title: final ? 'Final paycheck' : 'Payday!', text: `${fmtMoney(net)} deposited (${fmtMoney(gross)} gross − ${fmtMoney(tax)} tax).`, kind: 'good', long: true });

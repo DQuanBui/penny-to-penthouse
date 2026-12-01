@@ -1,6 +1,8 @@
 // Bank app: accounts, transfers, net-worth chart, upcoming bills, budget and
 // activity. Credit card and loans appear here once they exist.
-import { h } from '../dom.js';
+import { h, btn } from '../dom.js';
+import { FILE_METHODS, computeReturn } from '../../sim/Taxes.js';
+import { skillLevel } from '../../sim/Player.js';
 import { fmtMoney } from '../../core/utils.js';
 import { fmtDay, dayOf, fmtClock } from '../../core/Clock.js';
 import { BALANCE } from '../../data/balance.js';
@@ -15,6 +17,7 @@ export const BankApp = {
   name: 'Bank',
   icon: '🏦',
   color: 'linear-gradient(135deg,#2f9e7f,#1f6f8f)',
+  badge: (state) => (state.tax?.due ? 1 : 0),
   tab: 'home',
   form: null,
   render(root, { sim, state, refresh }) {
@@ -28,6 +31,7 @@ export const BankApp = {
           ['home', 'Accounts'],
           ['budget', 'Budget'],
           ['activity', 'Activity'],
+          ['taxes', `Taxes${state.tax?.due ? ' •' : ''}`],
         ],
         this.tab,
         (t) => {
@@ -89,6 +93,8 @@ export const BankApp = {
         );
       });
       root.append(h('div.tip', '💡 A healthy budget keeps rent under a third of income and saves at least 20%.'));
+    } else if (this.tab === 'taxes') {
+      this.taxes(root, sim, state, refresh);
     } else {
       if (!m.txs.length) root.append(empty('No transactions yet.'));
       root.append(
@@ -105,6 +111,56 @@ export const BankApp = {
         ),
       );
     }
+  },
+
+  /** Taxes: the open return (three ways to file), this year so far, past returns. */
+  taxes(root, sim, state, refresh) {
+    const tx = sim.taxes;
+    const T = tx.T;
+    const d = T.due;
+    const day = dayOf(state.time.total);
+    const TX = BALANCE.tax;
+    if (d) {
+      const left = d.dueDay - day;
+      const friend = tx.financeFriend();
+      root.append(
+        h('div.card.hero', h('div.muted.small', `Year ${d.rec.year} return · due in ${left} day${left === 1 ? '' : 's'}`), h('div.big', fmtMoney(d.rec.salary + d.rec.side)), h('div.muted.small', `income · ${fmtMoney(d.rec.withheld)} already withheld`)),
+        section(
+          'File your return',
+          ['self', 'pro', friend ? 'friend' : null].filter(Boolean).map((m) => {
+            const M = FILE_METHODS[m];
+            const r = tx.preview(m);
+            return h(
+              'div.slot',
+              h('div.lrow-icon', M.icon),
+              h('div.grow', h('div.slot-name', m === 'friend' ? `Ask ${friend.first} (free)` : M.label), h('div.muted.small', `${M.minutes} min${m === 'pro' ? ` · fee ${fmtMoney(tx.fee())}` : ''} · ${r.itemized ? 'itemized' : 'standard'} deduction · ${r.balance >= 0 ? `refund ${fmtMoney(r.balance)}` : `you owe ${fmtMoney(-r.balance)}`}`)),
+              btn('File', () => {
+                const out = tx.file(m);
+                if (!out.ok) sim.bus.emit('toast', { icon: '🧾', title: 'Could not file', text: out.reason, kind: 'bad' });
+                refresh();
+              }, 'small primary'),
+            );
+          }),
+        ),
+        friend ? null : h('div.tip', '💡 A friend who is into finance does your taxes for free and finds every deduction (itemized interest, home office on side income).'),
+        h('div.tip', `⏰ Miss the deadline and the tax office files for you with the standard deduction, plus a ${Math.round(TX.latePenalty * 100)}% penalty on anything you owe.`),
+      );
+    } else root.append(empty('No return due. Tax season opens at the start of every year (each 112 days).'));
+    const c = T.cur;
+    const est = computeReturn(c, 'self', skillLevel(state, 'finance')).balance;
+    root.append(
+      section(
+        `Year ${c.year} so far`,
+        kv('Salary (gross)', fmtMoney(c.salary)),
+        kv('Side & rental income (gross)', fmtMoney(c.side)),
+        kv('Tax withheld', fmtMoney(c.withheld)),
+        c.mortgage ? kv('Mortgage interest', fmtMoney(c.mortgage)) : null,
+        c.student ? kv('Student loan interest', fmtMoney(c.student)) : null,
+        c.tuition ? kv('Tuition', fmtMoney(c.tuition)) : null,
+        c.salary + c.side > 0 ? kv('If you filed today', est >= 0 ? `refund ≈ ${fmtMoney(est)}` : `owe ≈ ${fmtMoney(-est)}`, est >= 0 ? 'good' : 'bad') : null,
+      ),
+      T.history.length ? section('Past returns', T.history.map((r) => row({ icon: r.method === 'auto' ? '⏰' : FILE_METHODS[r.method]?.icon || '🧾', title: `Year ${r.year} · ${r.method === 'auto' ? 'filed by the tax office' : r.friend ? `with ${r.friend}` : FILE_METHODS[r.method].label.toLowerCase()}`, sub: `Income ${fmtMoney(r.income)} · tax ${fmtMoney(r.liability)}${r.penalty ? ` · penalty ${fmtMoney(r.penalty)}` : ''}`, right: money(r.balance, true) }))) : null,
+    );
   },
 
   /** Loans: balances, extra payments and a personal-loan application. */

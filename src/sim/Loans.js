@@ -109,6 +109,7 @@ export class Loans {
       const due = Math.min(l.payment, l.balance + interest);
       if (sim.finance.payBill(due, 'loan', `${l.label} payment`)) {
         l.balance = Math.max(0, l.balance + interest - due);
+        if (l.kind === 'mortgage' || l.kind === 'student') sim.taxes?.deduct(l.kind, interest);
         l.monthsLeft = Math.max(0, l.monthsLeft - 1);
         l.missed = 0;
         creditEvent(sim, 'onTime');
