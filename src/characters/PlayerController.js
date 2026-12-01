@@ -117,7 +117,7 @@ export class PlayerController {
       if (input.isDown('KeyS') || input.isDown('ArrowDown')) mz += 1;
       if (input.isDown('KeyA') || input.isDown('ArrowLeft')) mx -= 1;
       if (input.isDown('KeyD') || input.isDown('ArrowRight')) mx += 1;
-      running = (input.isDown('ShiftLeft') || input.isDown('ShiftRight')) && !this.swimming;
+      running = (input.running ? input.running() : input.isDown('ShiftLeft') || input.isDown('ShiftRight')) && !this.swimming;
       wantJump = input.pressed('Space') && !this.swimming;
       // the touch joystick is analog: any direction, not just eight
       if (input.axis) {

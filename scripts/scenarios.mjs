@@ -1285,6 +1285,44 @@ export const scenarios = {
     await shot('controls-gamepad');
   },
 
+  async a11y({ page, shot, wait }) {
+    await startLife(page, wait);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.pause');
+    await page.click('.pause .btn:has-text("Settings")');
+    await page.waitForSelector('.settings');
+    await page.click('.settings .seg-btn:has-text("Red–green safe")');
+    await wait(300);
+    const r = await page.evaluate(() => {
+      const g = window.__game;
+      const s = g.settings;
+      s.set('contrast', true);
+      s.set('reduceMotion', 'on');
+      s.set('toastTime', 2.5);
+      s.set('runToggle', true);
+      const good = getComputedStyle(document.body).getPropertyValue('--good').trim();
+      const cls = [...document.body.classList].filter((c) => /cb-|contrast|reduce/.test(c));
+      // run toggle: one tap of Shift latches running
+      const before = g.input.running();
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ShiftLeft' }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ShiftLeft' }));
+      const latched = g.input.running();
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ShiftLeft' }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ShiftLeft' }));
+      const off = g.input.running();
+      const live = document.querySelector('.toasts')?.getAttribute('aria-live');
+      g.events.emit('toast', { icon: '♿', title: 'Accessibility check', text: 'High contrast, red–green safe colours.' });
+      return { colorblind: s.get('colorblind'), good, cls, before, latched, off, live, reduce: g.reduceMotion };
+    });
+    console.log('a11y', JSON.stringify(r));
+    if (r.colorblind !== 'redgreen' || r.good !== '#3b9cff' || !r.cls.includes('high-contrast') || !r.cls.includes('reduce-motion') || r.before || !r.latched || r.off || r.live !== 'polite' || !r.reduce) throw new Error('accessibility settings broken');
+    await shot('a11y-settings');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await wait(800);
+    await shot('a11y-hud');
+  },
+
   async relocate({ page, shot, wait }) {
     await startLife(page, wait);
     const before = await page.evaluate(() => {

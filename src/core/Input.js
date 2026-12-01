@@ -82,6 +82,8 @@ export class Input {
       if (!code) return;
       if (!e.repeat) this.justPressed.add(code);
       this.down.add(code);
+      // run toggle (accessibility): a tap of Shift switches running on and off
+      if (this.runToggle && !e.repeat && (code === 'ShiftLeft' || code === 'ShiftRight')) this.runLatch = !this.runLatch;
     });
     window.addEventListener('keyup', (e) => {
       const code = this.remap.has(e.code) ? this.remap.get(e.code) : e.code;
@@ -220,6 +222,10 @@ export class Input {
 
   isDown(code) {
     return this.down.has(code);
+  }
+  /** Running: Shift held, or toggled on when the run-toggle setting is on. */
+  running() {
+    return this.runLatch || this.down.has('ShiftLeft') || this.down.has('ShiftRight');
   }
   /** True once per key press. */
   pressed(code) {

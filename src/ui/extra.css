@@ -997,3 +997,26 @@ body.touch-ui .phone {
 .bind-row { align-items: center; }
 .bind-row .btn { min-width: 92px; }
 .bind-row .btn.rebound { border-color: var(--accent); }
+
+/* ---- Accessibility (Settings → Accessibility) ------------------------------ */
+/* colour-blind friendly: good/bad never rely on red vs green alone */
+body.cb-redgreen { --good: #3b9cff; --bad: #ff9a1f; }
+body.cb-bluey { --good: #2bd4c4; --bad: #ff4f9a; --info: #b38bff; }
+/* high contrast: solid dark panels, bright text, clear outlines */
+body.high-contrast .hud-tl > *, body.high-contrast .hud-tr > *, body.high-contrast .hud-bc .prompt, body.high-contrast .hud-bc .hint,
+body.high-contrast .toast, body.high-contrast .dialog, body.high-contrast .phone, body.high-contrast .card {
+  background: #05070c !important;
+  color: #fff !important;
+  border: 2px solid #fff !important;
+  backdrop-filter: none !important;
+}
+body.high-contrast .muted { color: #e6e6e6 !important; opacity: 1 !important; }
+body.high-contrast kbd { background: #fff !important; color: #000 !important; }
+body.high-contrast .btn:focus-visible, body.high-contrast button:focus-visible { outline: 3px solid #ffd24a !important; outline-offset: 2px; }
+/* reduce motion: no UI animations or transitions */
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}

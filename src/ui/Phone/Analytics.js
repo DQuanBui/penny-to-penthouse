@@ -7,6 +7,8 @@ import { fmtMoney } from '../../core/utils.js';
 import { section, lineChart, shareBars, tabs, empty } from './widgets.js';
 
 const MONTHS = 6;
+/** A theme colour from CSS (follows the colour-blind palettes). */
+const cssColor = (name, fallback) => getComputedStyle(document.body).getPropertyValue(name).trim() || fallback;
 
 /** Income and spending per month (newest last), from the Bank's monthly budget. */
 export function monthlyFlows(state, n = MONTHS) {
@@ -57,15 +59,17 @@ function barsChart(flows) {
   const max = Math.max(1, ...flows.flatMap((f) => [f.inc, f.exp]));
   const slot = w / Math.max(1, flows.length);
   const bw = Math.min(18, slot / 3);
+  const good = cssColor('--good', '#4fd18b');
+  const bad = cssColor('--bad', '#ff7a7a');
   g.font = '9px system-ui, sans-serif';
   g.textAlign = 'center';
   flows.forEach((f, i) => {
     const x = i * slot + slot / 2;
     const hi = ((hgt - 18) * f.inc) / max;
     const he = ((hgt - 18) * f.exp) / max;
-    g.fillStyle = '#4fd18b';
+    g.fillStyle = good;
     g.fillRect(x - bw - 1, hgt - 14 - hi, bw, hi);
-    g.fillStyle = '#ff7a7a';
+    g.fillStyle = bad;
     g.fillRect(x + 1, hgt - 14 - he, bw, he);
     g.fillStyle = 'rgba(255,255,255,0.6)';
     g.fillText(`M${f.month + 1}`, x, hgt - 3);
@@ -106,7 +110,7 @@ export const AnalyticsApp = {
       const ago = hist.length > 28 ? hist[hist.length - 29] : hist[0];
       const change = bd.total - ago;
       root.append(
-        h('div.card.hero', h('div.muted.small', 'Net worth'), h('div.big' + (bd.total < 0 ? '.bad' : ''), fmtMoney(bd.total)), h('div.small' + (change >= 0 ? '.good' : '.bad'), `${change >= 0 ? '▲' : '▼'} ${fmtMoney(Math.abs(change))} in the last 28 days`), lineChart(hist.slice(-200), { color: bd.total >= 0 ? '#4fd18b' : '#ff7a7a', zero: true })),
+        h('div.card.hero', h('div.muted.small', 'Net worth'), h('div.big' + (bd.total < 0 ? '.bad' : ''), fmtMoney(bd.total)), h('div.small' + (change >= 0 ? '.good' : '.bad'), `${change >= 0 ? '▲' : '▼'} ${fmtMoney(Math.abs(change))} in the last 28 days`), lineChart(hist.slice(-200), { color: bd.total >= 0 ? cssColor('--good', '#4fd18b') : cssColor('--bad', '#ff7a7a'), zero: true })),
       );
       const assets = ALLOC.map(([k, label, color]) => ({ label, value: Math.max(0, bd[k]), color })).filter((a) => a.value > 0);
       root.append(section('Where your wealth sits', assets.length ? shareBars(assets) : empty('Nothing yet — every dollar counts.'), bd.debt > 0 ? h('div.row.between', h('span.muted', '🏦 Debts'), h('span.bad', '−' + fmtMoney(bd.debt))) : null));

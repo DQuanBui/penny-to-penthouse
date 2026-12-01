@@ -258,6 +258,16 @@ export class Game {
     this.input.cameraMode = s.get('cameraMode');
     this.fpsEl.classList.toggle('hidden', !s.get('showFps'));
     document.documentElement.style.setProperty('--ui-scale', s.get('uiScale'));
+    // accessibility: palette, contrast, motion
+    const body = document.body.classList;
+    body.toggle('cb-redgreen', s.get('colorblind') === 'redgreen');
+    body.toggle('cb-bluey', s.get('colorblind') === 'bluey');
+    body.toggle('high-contrast', !!s.get('contrast'));
+    const rm = s.get('reduceMotion');
+    this.reduceMotion = rm === 'on' || (rm === 'auto' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    body.toggle('reduce-motion', this.reduceMotion);
+    this.input.runToggle = !!s.get('runToggle');
+    if (!this.input.runToggle) this.input.runLatch = false;
     this.resize();
   }
 

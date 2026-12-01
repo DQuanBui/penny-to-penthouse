@@ -16,6 +16,12 @@ export const DEFAULT_SETTINGS = {
   uiScale: 1,
   autosave: true,
   reduceFlashes: false, // lightning dims to a soft glow
+  // accessibility
+  colorblind: 'off', // off | redgreen (blue/orange for good/bad) | bluey (tritan-safe)
+  contrast: false, // high-contrast HUD and panels
+  reduceMotion: 'auto', // auto (follows the OS) | on | off: no UI animations or transitions
+  toastTime: 1, // how long notifications stay (×)
+  runToggle: false, // Shift toggles running instead of holding it
   touch: 'auto', // on-screen controls: auto (touch screens) | on | off
   keys: {}, // rebound keys { actionId: code } (core/Input.js ACTIONS)
   padLook: 1, // gamepad right-stick look speed
