@@ -1,8 +1,16 @@
 // Scripted scenarios for scripts/smoke.mjs. Each gets { page, shot, wait }.
 
+/** Parallel runs (smoke-all) share the CPU: stretch explicit timeouts by SLOW. */
+const SLOW = Math.max(1, +process.env.SLOW || 1);
+
 /** Fresh storage -> title -> New Life -> random character -> in the world. */
 export async function startLife(page, wait, city = 'New York', shot = null, opts = {}) {
-  await page.evaluate(() => localStorage.clear());
+  // boot straight into the Low preset: software GL renders the title, creator and city far faster
+  await page.evaluate((keep) => {
+    const prev = localStorage.getItem('p2p.settings.v1');
+    localStorage.clear();
+    localStorage.setItem('p2p.settings.v1', keep && prev ? prev : JSON.stringify({ graphics: 'low' }));
+  }, !!opts.keepSettings);
   await page.reload();
   await page.waitForSelector('.title-menu');
   await page.click('text=New Life');
@@ -80,7 +88,7 @@ export const scenarios = {
       const ev = g.cityEvents.live.get('concert');
       g.player.teleport(ev.spot.x, ev.spot.z + Math.sign(ev.spot.z - ev.venue.z) * 2, 0);
     });
-    await page.waitForFunction(() => window.__game.interactable && /Live in the Park/.test(window.__game.interactable.label), null, { timeout: 20000 });
+    await page.waitForFunction(() => window.__game.interactable && /Live in the Park/.test(window.__game.interactable.label), null, { timeout: 20000 * SLOW });
     await key(page, 'KeyE');
     await shot('event-concert-menu');
     const before = await page.evaluate(() => Math.round(window.__game.state.needs.fun));
@@ -152,7 +160,7 @@ export const scenarios = {
       g.cam.snapBehind(b.ry + 2.5);
       g.cam._init = false;
     });
-    await page.waitForFunction(() => window.__game.interactable && window.__game.interactable.label === 'Sit on the bench', null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__game.interactable && window.__game.interactable.label === 'Sit on the bench', null, { timeout: 15000 * SLOW });
     const label = await page.evaluate(() => {
       const g = window.__game;
       const p = g.player.pos;
@@ -228,7 +236,7 @@ export const scenarios = {
       return { item: pt.item.id };
     });
     console.log('sofa', JSON.stringify(sofa));
-    await page.waitForFunction(() => window.__game.interactable && /Relax/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /Relax/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await wait(1200);
     await page.evaluate(() => {
@@ -252,7 +260,7 @@ export const scenarios = {
       const pt = g.interior.points.find((p) => p.use === 'sit');
       g.player.teleport(pt.x, pt.z, 0);
     });
-    await page.waitForFunction(() => window.__game.interactable && /Sit down/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /Sit down/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await wait(600);
     await page.evaluate(() => {
@@ -286,10 +294,10 @@ export const scenarios = {
       return { station: st.name, layout: [L.w, L.d], train: !!g.subway.train, uses: g.interior.points.map((p) => p.use) };
     });
     console.log('platform', JSON.stringify(s0));
-    await page.waitForFunction(() => window.__game.subway.doorsOpen(), null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__game.subway.doorsOpen(), null, { timeout: 60000 * SLOW });
     await wait(500);
     await shot('subway-platform');
-    await page.waitForFunction(() => window.__game.interactable && /Board/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /Board/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await page.waitForSelector('.dialog button');
     await page.locator('.dialog button').first().click();
@@ -304,7 +312,7 @@ export const scenarios = {
     });
     await wait(800);
     await shot('subway-ride');
-    await page.waitForFunction(() => !window.__game.inside && !window.__game.fading, null, { timeout: 90000 });
+    await page.waitForFunction(() => !window.__game.inside && !window.__game.fading, null, { timeout: 90000 * SLOW });
     const s2 = await page.evaluate(() => {
       const g = window.__game;
       const near = g.city.places.filter((p) => p.station).map((p) => [p.name, Math.round(Math.hypot(p.x - g.player.pos.x, p.z - g.player.pos.z))]).sort((a, b) => a[1] - b[1])[0];
@@ -339,7 +347,7 @@ export const scenarios = {
       g.subway.state = 'away';
       g.subway.t = 0.1;
     });
-    await page.waitForFunction(() => window.__game.subway.doorsOpen(), null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__game.subway.doorsOpen(), null, { timeout: 60000 * SLOW });
     await shot('subway-L-platform');
   },
   /** The bridge: walk out from the promenade, sit on a bench, take in the view. */
@@ -404,7 +412,7 @@ export const scenarios = {
       const b = g.city.bridge;
       g.player.teleport(b.lookout.x, b.lookout.z, Math.atan2(b.ox, b.oz));
     });
-    await page.waitForFunction(() => window.__game.interactable && /view/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /view/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await wait(1500);
     console.log('view', await page.evaluate(() => window.__game.state.stats.bridgeViews));
@@ -455,7 +463,7 @@ export const scenarios = {
       return { roofs: g.city.roofGardens.length, y: r.y.toFixed(1) };
     });
     console.log('roof gardens', JSON.stringify(info));
-    await page.waitForFunction(() => window.__game.roofParties.live.size > 0, null, { timeout: 20000 });
+    await page.waitForFunction(() => window.__game.roofParties.live.size > 0, null, { timeout: 20000 * SLOW });
     await wait(2500);
     await shot('roof-party');
   },
@@ -473,7 +481,7 @@ export const scenarios = {
       g.cam.pitch = 0.15;
       g.cam.dist = 3.5;
     });
-    await page.waitForFunction(() => /doorman/.test(window.__game.interactable?.label || ''), null, { timeout: 20000 });
+    await page.waitForFunction(() => /doorman/.test(window.__game.interactable?.label || ''), null, { timeout: 20000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await wait(1500);
     await shot('doorman');
@@ -490,9 +498,9 @@ export const scenarios = {
       const b = g.city.blocks.find((q) => q.kind === 'park' && q.j > 0);
       g.player.teleport(b.cx + 3, b.z0 + 0.6, Math.PI);
     });
-    await page.waitForFunction(() => /Hail a taxi/.test(window.__game.interactable?.label || ''), null, { timeout: 15000 });
+    await page.waitForFunction(() => /Hail a taxi/.test(window.__game.interactable?.label || ''), null, { timeout: 15000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
-    await page.waitForFunction(() => /Get in the taxi/.test(window.__game.interactable?.label || ''), null, { timeout: 60000 });
+    await page.waitForFunction(() => /Get in the taxi/.test(window.__game.interactable?.label || ''), null, { timeout: 60000 * SLOW });
     await page.evaluate(() => {
       const g = window.__game;
       g.cam.snapBehind(Math.PI + 1.3);
@@ -504,7 +512,7 @@ export const scenarios = {
     await page.evaluate(() => window.__game.interactable.action());
     await page.waitForSelector('.dialog:has-text(\"Where to\")');
     await page.click('.dialog .btn >> nth=0');
-    await page.waitForFunction(() => window.__game.ride && window.__game.ride.t > 2, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__game.ride && window.__game.ride.t > 2, null, { timeout: 60000 * SLOW });
     await page.evaluate(() => {
       const g = window.__game;
       g.cam.snapBehind(g.ride.s.ry + 1.2);
@@ -520,9 +528,9 @@ export const scenarios = {
     console.log('ride banner:', banner);
     if (!/To /.test(banner)) throw new Error('no destination banner during the taxi ride');
     // at the other end the cab pulls up at the kerb and you step out
-    await page.waitForFunction(() => window.__game.ride?.arrive && window.__game.ride.t > 2.6 && !window.__game.fading, null, { timeout: 90000 });
+    await page.waitForFunction(() => window.__game.ride?.arrive && window.__game.ride.t > 2.6 && !window.__game.fading, null, { timeout: 90000 * SLOW });
     await shot('taxi-dropoff');
-    await page.waitForFunction(() => !window.__game.ride, null, { timeout: 60000 });
+    await page.waitForFunction(() => !window.__game.ride, null, { timeout: 60000 * SLOW });
     const out = await page.evaluate(() => {
       const g = window.__game;
       const p = g.player.pos;
@@ -604,7 +612,7 @@ export const scenarios = {
       const q = T.near.map((i) => T.pieces[i]).filter((q) => q.on && q.litter && q.zone === 'walk').sort((a, b) => (a.x - p.x) ** 2 + (a.z - p.z) ** 2 - ((b.x - p.x) ** 2 + (b.z - p.z) ** 2))[0];
       g.player.teleport(q.x + 0.6, q.z, -Math.PI / 2);
     });
-    await page.waitForFunction(() => /litter/.test(window.__game.interactable?.label || ''), null, { timeout: 30000 });
+    await page.waitForFunction(() => /litter/.test(window.__game.interactable?.label || ''), null, { timeout: 30000 * SLOW });
     const before = await page.evaluate(() => window.__game.trash.onCount);
     await page.evaluate(() => window.__game.interactable.action());
     const after = await page.evaluate(() => window.__game.trash.onCount);
@@ -731,7 +739,7 @@ export const scenarios = {
       const t = H.trail[H.trail.length - 4];
       g.player.teleport(t.x, t.z, Math.atan2(H.trailhead.x - t.x, H.trailhead.z - t.z));
     });
-    await page.waitForFunction(() => window.__game.state.flags.summitDay !== undefined, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__game.state.flags.summitDay !== undefined, null, { timeout: 60000 * SLOW });
     console.log('summit reached; y', await page.evaluate(() => window.__game.player.pos.y));
     const ach = await page.evaluate(() => ({ summit: window.__game.state.achievements.summit != null, cities: window.__game.state.flags.summitCities }));
     console.log('summit achievement', JSON.stringify(ach));
@@ -822,13 +830,13 @@ export const scenarios = {
     await wait(2500);
     // the next bolt now, then catch the flash on screen
     await page.evaluate(() => (window.__game.weather.boltT = 0));
-    await page.waitForFunction(() => window.__game.weather.flash > 0.2, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__game.weather.flash > 0.2, null, { timeout: 30000 * SLOW });
     await shot('storm-flash');
     const r = await page.evaluate(() => {
       const g = window.__game;
       return { wet: g.weather.wet, bolts: g.weather.bolts, rain: +g.weather.rainAmt.toFixed(2), label: g.locationLabel() };
     });
-    await page.waitForFunction(() => window.__game.weather.thunders.length === 0, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__game.weather.thunders.length === 0, null, { timeout: 30000 * SLOW });
     await page.evaluate(() => window.__game.phone.open());
     await page.waitForSelector('.forecast .fc');
     const fc = await page.$$eval('.forecast .fc', (e) => e.map((x) => x.textContent));
@@ -877,17 +885,17 @@ export const scenarios = {
       const p = g.homePlace();
       g.player.teleport(p.x + p.nx * 1.0, p.z + p.nz * 1.0, Math.atan2(-p.nx, -p.nz));
     });
-    await page.waitForFunction(() => document.querySelector('.touch .tbtn.t-use.ready'), null, { timeout: 20000 });
+    await page.waitForFunction(() => document.querySelector('.touch .tbtn.t-use.ready'), null, { timeout: 20000 * SLOW });
     const label = await page.$eval('.touch .tbtn.t-use', (e) => e.textContent);
     await page.click('.touch .tbtn.t-use');
-    await page.waitForFunction(() => !!window.__game.inside && !window.__game.fading, null, { timeout: 30000 });
+    await page.waitForFunction(() => !!window.__game.inside && !window.__game.fading, null, { timeout: 30000 * SLOW });
     // phone button opens the phone; the close button shuts it
     await page.click('.touch .tbtn.t-phone');
-    await page.waitForFunction(() => window.__game.phone.isOpen(), null, { timeout: 10000 });
+    await page.waitForFunction(() => window.__game.phone.isOpen(), null, { timeout: 10000 * SLOW });
     await wait(500);
     await shot('touch-phone');
     await page.click('.touch .tbtn.t-close');
-    await page.waitForFunction(() => !window.__game.phone.isOpen(), null, { timeout: 10000 });
+    await page.waitForFunction(() => !window.__game.phone.isOpen(), null, { timeout: 10000 * SLOW });
     const buzz = await page.evaluate(() => window.__buzz);
     console.log('touch', JSON.stringify({ walked: +walked.toFixed(1), turned: +turned.toFixed(2), label, inside: true, buzz }));
     if (!buzz) throw new Error('touch buttons did not vibrate');
@@ -950,7 +958,7 @@ export const scenarios = {
     await page.click('.btn:has-text("Move to")');
     await page.waitForSelector('.dialog:has-text("Move to")');
     await page.click('.dialog .btn:has-text("Move")');
-    await page.waitForFunction(() => window.__game.state.cityId !== 'newyork' && window.__game.city.cfg.id === window.__game.state.cityId && !window.__game.fading, null, { timeout: 120000 });
+    await page.waitForFunction(() => window.__game.state.cityId !== 'newyork' && window.__game.city.cfg.id === window.__game.state.cityId && !window.__game.fading, null, { timeout: 120000 * SLOW });
     await wait(1500);
     const after = await page.evaluate(() => {
       const g = window.__game;
@@ -1014,7 +1022,7 @@ export const scenarios = {
     await shot('save-failed');
     // the toast offers a way out: Manage saves opens the save slots
     await page.click('.toast-act');
-    await page.waitForFunction(() => window.__game.overlays.length > 0, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__game.overlays.length > 0, null, { timeout: 15000 * SLOW });
     console.log('manage saves opened');
   },
   /** Camera collision (ray against the colliders) and awnings fading out of the way. */
@@ -1198,7 +1206,7 @@ export const scenarios = {
       g.cam.dist = 5;
       return c.name;
     });
-    await page.waitForFunction(() => window.__game.clubs.live.size > 0, null, { timeout: 20000 });
+    await page.waitForFunction(() => window.__game.clubs.live.size > 0, null, { timeout: 20000 * SLOW });
     await wait(1500);
     await shot('club-queue');
     console.log('club', name, await page.evaluate(() => [...window.__game.clubs.live.values()][0].people.length));
@@ -1218,7 +1226,7 @@ export const scenarios = {
       g.cam.pitch = 0.32;
       g.cam.dist = 7;
     });
-    await page.waitForFunction(() => window.__game.playground.live, null, { timeout: 20000 });
+    await page.waitForFunction(() => window.__game.playground.live, null, { timeout: 20000 * SLOW });
     await wait(2500);
     await shot('playground');
     console.log('kids', await page.evaluate(() => window.__game.playground.live.people.map((p) => p.task).join(' ')));
@@ -1233,13 +1241,13 @@ export const scenarios = {
       g.player.teleport(st.x + 0.5, st.z + 0.5, 0);
       return g.city.districtAt(st.x, st.z).name;
     });
-    await page.waitForFunction(() => /Wait for the bus/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /Wait for the bus/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 * SLOW });
     await page.evaluate(() => {
       const g = window.__game;
       g.interactable.action();
       g.bus.wait.t = 24; // software GL runs slowly: the timetable catches up
     });
-    await page.waitForSelector('.dialog:has-text("The bus pulls in")', { timeout: 90000 });
+    await page.waitForSelector('.dialog:has-text("The bus pulls in")', { timeout: 90000 * SLOW });
     await shot('bus-dialog');
     const stops = await page.$$eval('.bus-stops .btn', (e) => e.map((x) => x.textContent));
     console.log('stops', stops.length, stops.slice(0, 3).join(' | '));
@@ -1247,12 +1255,12 @@ export const scenarios = {
     const cash0 = await page.evaluate(() => window.__game.state.money.checking);
     await page.click('.bus-stops .btn >> nth=2');
     // you board and the bus pulls out of the stop
-    await page.waitForFunction(() => window.__game.ride?.kind === 'bus' && window.__game.ride.t > 2, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__game.ride?.kind === 'bus' && window.__game.ride.t > 2, null, { timeout: 60000 * SLOW });
     await shot('bus-board');
     // ...and at the other end it pulls in and you step off by the front door
-    await page.waitForFunction(() => window.__game.ride?.arrive && window.__game.ride.kind === 'bus' && window.__game.ride.t > 2.4 && !window.__game.fading, null, { timeout: 90000 });
+    await page.waitForFunction(() => window.__game.ride?.arrive && window.__game.ride.kind === 'bus' && window.__game.ride.t > 2.4 && !window.__game.fading, null, { timeout: 90000 * SLOW });
     await shot('bus-arrive');
-    await page.waitForFunction(() => !window.__game.ride, null, { timeout: 60000 });
+    await page.waitForFunction(() => !window.__game.ride, null, { timeout: 60000 * SLOW });
     const r = await page.evaluate(() => {
       const g = window.__game;
       const p = g.player.pos;
@@ -1282,7 +1290,7 @@ export const scenarios = {
       g.cam.pitch = -0.45;
       g.cam.dist = 6;
     });
-    await page.waitForFunction(() => window.__game.fireworks.bursts.some((b) => b.t > 0.4), null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__game.fireworks.bursts.some((b) => b.t > 0.4), null, { timeout: 60000 * SLOW });
     await wait(500);
     await shot('fireworks');
     console.log('bursts', await page.evaluate(() => window.__game.fireworks.bursts.length));
@@ -1312,7 +1320,7 @@ export const scenarios = {
       const v = g.city.vendors.find((q) => q.truck);
       g.player.teleport(v.x, v.z + 0.3, Math.PI);
     });
-    await page.waitForFunction(() => /truck: buy/.test(window.__game.interactable?.label || ''), null, { timeout: 15000 });
+    await page.waitForFunction(() => /truck: buy/.test(window.__game.interactable?.label || ''), null, { timeout: 15000 * SLOW });
     console.log('label', await page.evaluate(() => window.__game.interactable.label));
   },
   /** Two-storey homes: the spiral staircase between floors. */
@@ -1324,7 +1332,7 @@ export const scenarios = {
       g.state.home.layout = null;
       g.enterPlace(g.city.places.find((p) => p.type === 'home' && p.id === 'home_' + g.state.home.districtId), true);
     });
-    await page.waitForFunction(() => window.__game.inside?.home, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__game.inside?.home, null, { timeout: 15000 * SLOW });
     await page.evaluate(() => {
       const g = window.__game;
       const L = g.inside.layout;
@@ -1333,11 +1341,11 @@ export const scenarios = {
       g.cam.pitch = 0.35;
       g.cam.dist = 5;
     });
-    await page.waitForFunction(() => /upstairs/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /upstairs/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 * SLOW });
     await wait(1200);
     await shot('home-stairs');
     await page.evaluate(() => window.__game.interactable.action());
-    await page.waitForFunction(() => window.__game.inside?.level === 1, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__game.inside?.level === 1, null, { timeout: 15000 * SLOW });
     await wait(1500);
     await shot('home-upstairs');
     console.log('upstairs', await page.evaluate(() => window.__game.inside.level));
@@ -1364,11 +1372,11 @@ export const scenarios = {
         g.cam.pitch = 0.25;
         g.cam.dist = 5;
       }, kind);
-      await page.waitForFunction((k) => window.__game.shows.shows.find((q) => q.kind === k)?.live, kind, { timeout: 20000 });
+      await page.waitForFunction((k) => window.__game.shows.shows.find((q) => q.kind === k)?.live, kind, { timeout: 20000 * SLOW });
       await wait(1800);
       await shot('show-' + kind);
     }
-    await page.waitForFunction(() => /balloon/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /balloon/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await wait(600);
     console.log('balloon', await page.evaluate(() => !!window.__game.playerBalloon));
@@ -1386,7 +1394,7 @@ export const scenarios = {
         return false;
       }
     }, type);
-    await page.waitForFunction(() => window.__game.inside?.layout?.stairs, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__game.inside?.layout?.stairs, null, { timeout: 15000 * SLOW });
     const S = await page.evaluate(() => {
       const g = window.__game;
       const S = g.inside.layout.stairs;
@@ -1403,7 +1411,7 @@ export const scenarios = {
     await shot('upstairs-foot');
     await page.evaluate(() => window.__game.cam.snapBehind(Math.PI));
     await page.keyboard.down('KeyW');
-    await page.waitForFunction(() => window.__game.inside?.level === 1, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__game.inside?.level === 1, null, { timeout: 60000 * SLOW });
     await page.keyboard.up('KeyW');
     await page.evaluate(() => {
       const g = window.__game;
@@ -1422,7 +1430,7 @@ export const scenarios = {
       g.cam.snapBehind(0);
     });
     await page.keyboard.down('KeyW');
-    await page.waitForFunction(() => window.__game.inside?.level === 0, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__game.inside?.level === 0, null, { timeout: 60000 * SLOW });
     await page.keyboard.up('KeyW');
     console.log('back down', await page.evaluate(() => window.__game.player.pos.y.toFixed(2)));
   },
@@ -1447,7 +1455,7 @@ export const scenarios = {
     });
     console.log('skatepark', JSON.stringify(info));
     if (!info) throw new Error('no skate park');
-    await page.waitForFunction(() => window.__game.skate.people.length > 0, null, { timeout: 20000 });
+    await page.waitForFunction(() => window.__game.skate.people.length > 0, null, { timeout: 20000 * SLOW });
     await wait(2500);
     await shot('skate-park');
     await page.evaluate(() => {
@@ -1455,9 +1463,9 @@ export const scenarios = {
       const k = g.city.skatepark.kiosk;
       g.player.teleport(k.x, k.z, -Math.PI / 2);
     });
-    await page.waitForFunction(() => /skateboard/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /skateboard/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
-    await page.waitForFunction(() => window.__game.player.riding?.skate, null, { timeout: 10000 });
+    await page.waitForFunction(() => window.__game.player.riding?.skate, null, { timeout: 10000 * SLOW });
     await page.keyboard.down('KeyW');
     await wait(2500);
     await page.keyboard.down('Space');
@@ -1514,7 +1522,7 @@ export const scenarios = {
       g.player.teleport(g.player.pos.x + 3, g.player.pos.z, Math.PI / 2);
     });
     await page.keyboard.down('KeyG');
-    await page.waitForFunction(() => window.__game.player.riding?.moto, null, { timeout: 10000 });
+    await page.waitForFunction(() => window.__game.player.riding?.moto, null, { timeout: 10000 * SLOW });
     await page.keyboard.up('KeyG');
     await page.keyboard.down('KeyW');
     await wait(3000);
@@ -1720,7 +1728,7 @@ export const scenarios = {
       const g = window.__game;
       g.enterPlace(g.city.places.find((p) => p.type === 'firehouse'), true);
     });
-    await page.waitForFunction(() => window.__game.inside?.place.type === 'firehouse', null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__game.inside?.place.type === 'firehouse', null, { timeout: 15000 * SLOW });
     await page.evaluate(() => {
       const g = window.__game;
       const L = g.interior.layout;
@@ -1843,7 +1851,7 @@ export const scenarios = {
         console.log('missing', type);
         continue;
       }
-      await page.waitForFunction((t) => window.__game.inside?.place.type === t, type, { timeout: 15000 });
+      await page.waitForFunction((t) => window.__game.inside?.place.type === t, type, { timeout: 15000 * SLOW });
       await page.evaluate(() => {
         const g = window.__game;
         const L = g.interior.layout;
@@ -1863,13 +1871,13 @@ export const scenarios = {
       const p = g.city.places.find((q) => q.type === 'library');
       if (p) g.enterPlace(p, true);
     });
-    await page.waitForFunction(() => window.__game.inside?.place.type === 'library', null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__game.inside?.place.type === 'library', null, { timeout: 15000 * SLOW });
     await page.evaluate(() => {
       const g = window.__game;
       const r = g.interior.layout.items.find((it) => it.id === 'reception');
       g.player.teleport(r.x, r.z - 1.2, 0);
     });
-    await page.waitForFunction(() => /counter/i.test(window.__game.interactable?.label || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /counter/i.test(window.__game.interactable?.label || ''), null, { timeout: 10000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await page.waitForSelector('.dialog:has-text("programming")');
     await page.click('.dialog .slot:has-text("programming") .btn');
@@ -1918,7 +1926,7 @@ export const scenarios = {
       g.cam.dist = 4;
     });
     await page.keyboard.down('KeyW');
-    await page.waitForFunction(() => window.__game.player.pos.y < -2, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__game.player.pos.y < -2, null, { timeout: 60000 * SLOW });
     await page.keyboard.up('KeyW');
     const down = await page.evaluate(() => {
       const g = window.__game;
@@ -1951,7 +1959,7 @@ export const scenarios = {
       g.enterPlace(st, true);
       return st.name;
     });
-    await page.waitForFunction(() => window.__game.inside?.place.station, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__game.inside?.place.station, null, { timeout: 15000 * SLOW });
     await wait(2000);
     const npc = await page.evaluate(() => {
       const g = window.__game;
@@ -1964,7 +1972,7 @@ export const scenarios = {
       return { hall: g.interior.layout.w + 'x' + g.interior.layout.d, cops };
     });
     console.log('station', hall, JSON.stringify(npc));
-    await page.waitForFunction(() => /Ticket/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /Ticket/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 * SLOW });
     await wait(1200);
     await shot('stairs-hall');
     await page.evaluate(() => window.__game.interactable.action());
@@ -1993,7 +2001,7 @@ export const scenarios = {
     });
     console.log('sports', JSON.stringify(info));
     if (!info) throw new Error('no sports block');
-    await page.waitForFunction(() => window.__game.sports.people.length > 0, null, { timeout: 20000 });
+    await page.waitForFunction(() => window.__game.sports.people.length > 0, null, { timeout: 20000 * SLOW });
     await wait(3000);
     await shot('sports-overview');
     await page.evaluate(() => {
@@ -2001,7 +2009,7 @@ export const scenarios = {
       const S = g.city.sports;
       g.player.teleport(S.bb.x + 6, S.bb.z + 2, Math.PI / 2);
     });
-    await page.waitForFunction(() => /pickup/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /pickup/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await page.evaluate(() => {
       const g = window.__game;
@@ -2020,7 +2028,7 @@ export const scenarios = {
       h.holder = M.length - 1;
       h.hold = 0.6;
     });
-    await page.waitForFunction(() => window.__game.sports.hoops.flight?.shot, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__game.sports.hoops.flight?.shot, null, { timeout: 30000 * SLOW });
     console.log('got the ball', await page.evaluate(() => ({ emote: window.__game.player.emote?.id, players: window.__game.sports.members(window.__game.sports.hoops).length })));
     await wait(1200);
     await shot('sports-hoops');
@@ -2056,11 +2064,11 @@ export const scenarios = {
       const ev = g.liveEvents.ev;
       g.player.teleport(ev.x + ev.spot.nx * 3, ev.z + ev.spot.nz * 3, 0);
     });
-    await page.waitForFunction(() => /911/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /911/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     // fast-forward the response
     await page.evaluate(() => (window.__game.liveEvents.ev.t = 60));
-    await page.waitForFunction(() => window.__game.liveEvents.ev?.amb, null, { timeout: 20000 });
+    await page.waitForFunction(() => window.__game.liveEvents.ev?.amb, null, { timeout: 20000 * SLOW });
     await page.evaluate(() => {
       const g = window.__game;
       const ev = g.liveEvents.ev;
@@ -2087,7 +2095,7 @@ export const scenarios = {
     });
     console.log('thief', JSON.stringify(th));
     if (!th) throw new Error('no thief spot');
-    await page.waitForFunction(() => window.__game.liveEvents.ev?.phase === 'run', null, { timeout: 20000 });
+    await page.waitForFunction(() => window.__game.liveEvents.ev?.phase === 'run', null, { timeout: 20000 * SLOW });
     await wait(1500);
     await page.evaluate(() => {
       const g = window.__game;
@@ -2105,20 +2113,20 @@ export const scenarios = {
       const t = g.liveEvents.ev.thief;
       g.player.teleport(t.x - Math.sin(t.ry) * 1, t.z - Math.cos(t.ry) * 1, t.ry);
     });
-    await page.waitForFunction(() => window.__game.liveEvents.ev?.phase === 'caught', null, { timeout: 10000 });
+    await page.waitForFunction(() => window.__game.liveEvents.ev?.phase === 'caught', null, { timeout: 10000 * SLOW });
     await page.evaluate(() => {
       const g = window.__game;
       const b = g.liveEvents.ev.bag.position;
       g.player.teleport(b.x, b.z + 0.5, 0);
     });
-    await page.waitForFunction(() => window.__game.liveEvents.ev?.hasBag, null, { timeout: 10000 });
+    await page.waitForFunction(() => window.__game.liveEvents.ev?.hasBag, null, { timeout: 10000 * SLOW });
     const cash0 = await page.evaluate(() => window.__game.state.finance?.checking ?? 0);
     await page.evaluate(() => {
       const g = window.__game;
       const v = g.liveEvents.ev.victim;
       g.player.teleport(v.x + 1, v.z, -Math.PI / 2);
     });
-    await page.waitForFunction(() => window.__game.liveEvents.ev?.phase === 'returned', null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__game.liveEvents.ev?.phase === 'returned', null, { timeout: 15000 * SLOW });
     console.log('returned', await page.evaluate(() => window.__game.state.stats.thievesCaught));
   },
   /** Ducks and swans on the harbor; feed them from the railing. */
@@ -2145,7 +2153,7 @@ export const scenarios = {
       return { clusters: D.clusters.length, kinds };
     });
     console.log('ducks', JSON.stringify(info));
-    await page.waitForFunction(() => /ducks|swans/.test(window.__game.interactable?.label || ''), null, { timeout: 15000 });
+    await page.waitForFunction(() => /ducks|swans/.test(window.__game.interactable?.label || ''), null, { timeout: 15000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     const dist = () => page.evaluate(() => {
       const g = window.__game;
@@ -2157,7 +2165,7 @@ export const scenarios = {
       const g = window.__game;
       const c = g.ducks.clusters.find((q) => q.feed);
       return c && Math.min(...c.ducks.map((d) => Math.hypot(d.x - c.feed.x, d.z - c.feed.z))) < start - 2;
-    }, d0, { timeout: 90000 });
+    }, d0, { timeout: 90000 * SLOW });
     console.log('closer', d0.toFixed(1), '->', (await dist()).toFixed(1));
     console.log('fed', await page.evaluate(() => window.__game.state.stats.ducksFed));
     await wait(1500);
@@ -2184,7 +2192,7 @@ export const scenarios = {
     });
     console.log('beach', JSON.stringify(info));
     if (!info) throw new Error('no beach');
-    await page.waitForFunction(() => window.__game.beachLife.people.length > 0, null, { timeout: 20000 });
+    await page.waitForFunction(() => window.__game.beachLife.people.length > 0, null, { timeout: 20000 * SLOW });
     await wait(3000);
     await shot('beach-overview');
     // walk down the sand into the sea until swimming
@@ -2196,7 +2204,7 @@ export const scenarios = {
       g.cam.snapBehind(B.sea);
     });
     await page.keyboard.down('KeyW');
-    await page.waitForFunction(() => window.__game.player.swimming, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__game.player.swimming, null, { timeout: 60000 * SLOW });
     await wait(1500);
     await page.keyboard.up('KeyW');
     const sw = await page.evaluate(() => {
@@ -2216,8 +2224,8 @@ export const scenarios = {
       const t = B.towels.find((q) => !B.taken?.has(q));
       g.player.teleport(t.x + 0.5, t.z + 0.5, 0);
     });
-    await page.waitForFunction(() => !window.__game.player.swimming, null, { timeout: 10000 });
-    await page.waitForFunction(() => /sun/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => !window.__game.player.swimming, null, { timeout: 10000 * SLOW });
+    await page.waitForFunction(() => /sun/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await wait(1200);
     const lying = await page.evaluate(() => {
@@ -2231,7 +2239,7 @@ export const scenarios = {
     await wait(1500);
     await shot('beach-sunbathe');
     await page.keyboard.down('KeyS');
-    await page.waitForFunction(() => !window.__game.player.sitting, null, { timeout: 10000 });
+    await page.waitForFunction(() => !window.__game.player.sitting, null, { timeout: 10000 * SLOW });
     await page.keyboard.up('KeyS');
     // volleyball
     await page.evaluate(() => {
@@ -2239,9 +2247,9 @@ export const scenarios = {
       const c = g.city.beach.court;
       g.player.teleport(c.x + 2, c.z + 2, 0);
     });
-    await page.waitForFunction(() => /volleyball/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /volleyball/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
-    await page.waitForFunction(() => window.__game.beachLife.volley.toss.to === window.__game.beachLife.members(window.__game.beachLife.volley).length - 1 || window.__game.player.emote?.hit > 0, null, { timeout: 60000 }).catch(() => {});
+    await page.waitForFunction(() => window.__game.beachLife.volley.toss.to === window.__game.beachLife.members(window.__game.beachLife.volley).length - 1 || window.__game.player.emote?.hit > 0, null, { timeout: 60000 * SLOW }).catch(() => {});
     const vb = await page.evaluate(() => {
       const g = window.__game;
       const B = g.city.beach;
@@ -2274,7 +2282,7 @@ export const scenarios = {
       return { total: v.length, corners: v.filter((x) => x.corner).length, kinds, cart: c.cart };
     });
     console.log('carts', JSON.stringify(info));
-    await page.waitForFunction(() => /buy something/.test(window.__game.interactable?.label || ''), null, { timeout: 15000 });
+    await page.waitForFunction(() => /buy something/.test(window.__game.interactable?.label || ''), null, { timeout: 15000 * SLOW });
     await wait(2000);
     // a wider look from along the sidewalk
     await page.evaluate(() => {
@@ -2297,7 +2305,7 @@ export const scenarios = {
       const c = g.city.vendors.find((x) => x.corner && x.cart === 'halal') || g.city.vendors.find((x) => x.corner);
       g.player.teleport(c.x + Math.sin(c.ry) * 2.2, c.z + Math.cos(c.ry) * 2.2, c.ry + Math.PI);
     });
-    await page.waitForFunction(() => /buy something/.test(window.__game.interactable?.label || ''), null, { timeout: 15000 });
+    await page.waitForFunction(() => /buy something/.test(window.__game.interactable?.label || ''), null, { timeout: 15000 * SLOW });
     const before = await page.evaluate(() => window.__game.state.needs.hunger);
     await page.evaluate(() => window.__game.interactable.action());
     await page.waitForSelector('.dialog');
@@ -2327,7 +2335,7 @@ export const scenarios = {
     });
     console.log('times square', JSON.stringify(info));
     if (!info) throw new Error('no Times Square');
-    await page.waitForFunction(() => window.__game.timesSquare.people.length > 0, null, { timeout: 20000 });
+    await page.waitForFunction(() => window.__game.timesSquare.people.length > 0, null, { timeout: 20000 * SLOW });
     await wait(2500);
     await shot('times-day');
     // walk to the steps and sit
@@ -2336,7 +2344,7 @@ export const scenarios = {
       const ts = g.city.timesSquare;
       g.player.teleport(ts.front.x, ts.front.z + 1, Math.PI);
     });
-    await page.waitForFunction(() => /red steps/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /red steps/.test(window.__game.interactable?.label || ''), null, { timeout: 10000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await wait(1200);
     const sat = await page.evaluate(() => {
@@ -2350,7 +2358,7 @@ export const scenarios = {
     await wait(1500);
     await shot('times-steps');
     await page.keyboard.down('KeyS');
-    await page.waitForFunction(() => !window.__game.player.sitting, null, { timeout: 10000 });
+    await page.waitForFunction(() => !window.__game.player.sitting, null, { timeout: 10000 * SLOW });
     await page.keyboard.up('KeyS');
     const up = await page.evaluate(() => {
       const g = window.__game;
@@ -2416,7 +2424,7 @@ export const scenarios = {
       g.player.teleport(c.x, c.z, Math.PI);
       g.state.needs.hunger = 30;
     });
-    await page.waitForFunction(() => window.__game.interactable && /counter/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /counter/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await page.waitForSelector('.dialog:has-text("Pho bo")');
     await shot('food-menu');
@@ -2498,7 +2506,7 @@ export const scenarios = {
       const d = g.city.bikeDocks[0];
       g.player.teleport(d.x, d.z, 0);
     });
-    await page.waitForFunction(() => window.__game.interactable && /CityCycle/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /CityCycle/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     const p0 = await page.evaluate(() => ({ x: window.__game.player.pos.x, z: window.__game.player.pos.z, riding: !!window.__game.player.riding }));
     await page.keyboard.down('KeyW');
@@ -2688,14 +2696,14 @@ export const scenarios = {
       const c = g.interior.points.find((p) => p.use === 'service');
       g.player.teleport(c.x, c.z, Math.PI);
     });
-    await page.waitForFunction(() => window.__game.interactable && /counter/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /counter/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await page.waitForSelector('.dialog:has-text("Departures")');
     await shot('travel-departures');
     await page.locator('.dialog .slot:has-text("Chicago") button').click();
     await wait(800);
     await shot('travel-flying');
-    await page.waitForFunction(() => window.__game.city.cfg.id === 'chicago' && !window.__game.fading, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__game.city.cfg.id === 'chicago' && !window.__game.fading, null, { timeout: 60000 * SLOW });
     await wait(1500);
     const s1 = await page.evaluate(() => {
       const g = window.__game;
@@ -2736,7 +2744,7 @@ export const scenarios = {
       const g = window.__game;
       g.travelTo('newyork', 120);
     });
-    await page.waitForFunction(() => window.__game.city.cfg.id === 'newyork' && !window.__game.fading, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__game.city.cfg.id === 'newyork' && !window.__game.fading, null, { timeout: 60000 * SLOW });
     await wait(1000);
     console.log('home', JSON.stringify(await page.evaluate(() => ({ city: window.__game.city.cfg.id, trip: window.__game.state.trip, cars: window.__game.vehicles.cars.size, flights: window.__game.state.stats.flights }))));
   },
@@ -2770,7 +2778,7 @@ export const scenarios = {
     });
     await wait(1200);
     await shot('campus-lecture');
-    await page.waitForFunction(() => window.__game.interactable && /counter/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /counter/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await page.waitForSelector('.dialog');
     console.log('college dialog', await page.evaluate(() => document.querySelector('.dialog-title').textContent));
@@ -2797,7 +2805,7 @@ export const scenarios = {
     });
     await wait(1000);
     await shot('school-classroom');
-    await page.waitForFunction(() => window.__game.interactable && /counter/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /counter/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await page.click('text=reading buddy');
     await wait(1500);
@@ -2847,12 +2855,12 @@ export const scenarios = {
       const pl = g.city.zoo.place;
       g.player.teleport(pl.x, pl.z, Math.PI);
     });
-    await page.waitForFunction(() => window.__game.interactable && /tickets/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /tickets/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await page.waitForSelector('.dialog:has-text("Day ticket")');
     await page.click('text=Day ticket');
     await wait(300);
-    await page.waitForFunction(() => window.__game.zooLife.hasTicket(), null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__game.zooLife.hasTicket(), null, { timeout: 5000 * SLOW });
     console.log('with ticket: inside =', await walkIn(9000));
     // the habitats
     for (const id of ['savanna', 'pandas', 'gorillas', 'aviary', 'crocodiles', 'tigers']) {
@@ -2870,7 +2878,7 @@ export const scenarios = {
       await wait(1800);
       await shot('zoo-' + id);
     }
-    await page.waitForFunction(() => window.__game.interactable && /Watch/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /Watch/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await wait(1500);
     console.log('watched', await page.evaluate(() => window.__game.state.stats.zooAnimals));
@@ -2939,7 +2947,7 @@ export const scenarios = {
       const c = g.interior.points.find((q) => q.use === 'service');
       g.player.teleport(c.x, c.z, Math.PI);
     });
-    await page.waitForFunction(() => window.__game.interactable && /counter/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /counter/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await page.waitForSelector('.dialog:has-text("Draft beer")');
     await shot('shops-menu');
@@ -2969,7 +2977,7 @@ export const scenarios = {
       g.player.teleport(c.x, c.z, Math.PI);
       window.__hair0 = g.state.profile.appearance.hair;
     });
-    await page.waitForFunction(() => window.__game.interactable && /counter/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /counter/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await page.click('.dialog .slot:has-text("Haircut") button');
     await page.waitForSelector('.dialog:has-text("What are we doing today")');
@@ -3048,7 +3056,7 @@ export const scenarios = {
       return { i, j, meet: [c.meet[i], c.meet[j]] };
     });
     console.log('pair', JSON.stringify(setup));
-    await page.waitForFunction(() => window.__game.crowd.meetT[window.__pair[0]] > 0.4, null, { timeout: 20000 });
+    await page.waitForFunction(() => window.__game.crowd.meetT[window.__pair[0]] > 0.4, null, { timeout: 20000 * SLOW });
     const s1 = await page.evaluate(() => {
       const c = window.__game.crowd;
       const [i, j] = window.__pair;
@@ -3058,7 +3066,7 @@ export const scenarios = {
     await shot('meet-handshake');
     await wait(4000);
     await shot('meet-chat');
-    await page.waitForFunction(() => window.__game.crowd.meet[window.__pair[0]] < 0, null, { timeout: 120000 });
+    await page.waitForFunction(() => window.__game.crowd.meet[window.__pair[0]] < 0, null, { timeout: 120000 * SLOW });
     await wait(2500);
     const s2 = await page.evaluate(() => {
       const c = window.__game.crowd;
@@ -3140,7 +3148,7 @@ export const scenarios = {
     console.log('sitters', JSON.stringify(sit));
     await wait(1500);
     await shot('people-sitter');
-    await page.waitForFunction(() => window.__game.interactable && /say hello/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /say hello/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await page.waitForSelector('.dialog:has-text("Someone in need")');
     await shot('people-sitter-dialog');
@@ -3344,7 +3352,7 @@ export const scenarios = {
     await wait(500);
     const post = await page.evaluate(() => ({ followers: window.__game.state.social.followers, last: window.__game.state.social.posts[0] }));
     console.log('posted', JSON.stringify(post));
-    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.click('.photo-bar button:has-text("Save photo")')]);
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 * SLOW }), page.click('.photo-bar button:has-text("Save photo")')]);
     console.log('download', dl.suggestedFilename());
     await key(page, 'Escape', 500);
     console.log('after exit', await page.evaluate(() => ({ active: window.__game.photoMode.active, paused: !!document.querySelector('.overlay') })));
@@ -3488,7 +3496,7 @@ export const scenarios = {
       const h = Math.atan2(g.pet.pos.x - g.player.pos.x, g.pet.pos.z - g.player.pos.z);
       g.player.teleport(g.player.pos.x, g.player.pos.z, h);
     });
-    await page.waitForFunction(() => window.__game.interactable && /Play with/.test(window.__game.interactable.label), null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__game.interactable && /Play with/.test(window.__game.interactable.label), null, { timeout: 8000 * SLOW });
     await page.evaluate(() => window.__game.interactable.action());
     await page.waitForSelector('.dialog:has-text("Play fetch")');
     await wait(300);
@@ -3502,7 +3510,7 @@ export const scenarios = {
     });
     await wait(500);
     await shot('pets-fetch');
-    await page.waitForFunction(() => !window.__game.pet.fetch, null, { timeout: 20000 });
+    await page.waitForFunction(() => !window.__game.pet.fetch, null, { timeout: 20000 * SLOW });
     const s3 = await page.evaluate(() => ({ happy: window.__game.state.pet.happy, mode: window.__game.pet.mode }));
     console.log('after fetch', JSON.stringify(s3));
     // shops: the dog waits by the door
@@ -3829,7 +3837,7 @@ export const scenarios = {
       g.state.time.total = 9 * 60;
       g.enterPlace(g.city.placeById.dealer);
     });
-    await page.waitForFunction(() => window.__game.inside && !window.__game.fading, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__game.inside && !window.__game.fading, null, { timeout: 30000 * SLOW });
     await wait(400);
     await page.evaluate(() => {
       const g = window.__game;
@@ -3933,7 +3941,7 @@ export const scenarios = {
       return out;
     });
     console.log('after phone', JSON.stringify(s1));
-    await page.waitForSelector('.event-text', { timeout: 15000 });
+    await page.waitForSelector('.event-text', { timeout: 15000 * SLOW });
     await wait(400);
     await shot('p10-event');
     await page.locator('.btn.answer').nth(1).click();
@@ -4418,7 +4426,7 @@ export const scenarios = {
     await key(page, 'Escape');
     await page.waitForFunction(() => window.__game.overlays.length === 0);
     await key(page, 'KeyM');
-    await page.waitForSelector('.map-place', { timeout: 20000 });
+    await page.waitForSelector('.map-place', { timeout: 20000 * SLOW });
     await shot('p3-map');
     await page.click('.map-place');
     await key(page, 'Escape');
@@ -4459,7 +4467,7 @@ export const scenarios = {
     await page.waitForFunction(() => {
       const r = window.__game.creator.holder.rotation.y;
       return Math.abs(Math.atan2(Math.sin(r), Math.cos(r))) < 0.1;
-    }, null, { timeout: 30000 }).catch(() => {});
+    }, null, { timeout: 30000 * SLOW }).catch(() => {});
     const facing = await page.evaluate(() => {
       const r = window.__game.creator.holder.rotation.y;
       return Math.abs(Math.atan2(Math.sin(r), Math.cos(r)));

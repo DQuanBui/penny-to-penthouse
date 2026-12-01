@@ -24,9 +24,11 @@ if (!browser) {
   process.exit(2);
 }
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-// software GL on a busy machine can be slow to boot and reload
-page.setDefaultTimeout(60000);
-page.setDefaultNavigationTimeout(90000);
+// software GL on a busy machine can be slow to boot and reload; SLOW=n (set by
+// smoke-all to the number of parallel runs) stretches every timeout n times
+const slow = Math.max(1, +process.env.SLOW || 1);
+page.setDefaultTimeout(60000 * slow);
+page.setDefaultNavigationTimeout(90000 * slow);
 const errors = [];
 const warnings = new Map();
 page.on('console', (m) => {
@@ -39,8 +41,8 @@ const shot = (n) => page.screenshot({ path: new URL(`./shots/${n}.png`, import.m
 const wait = (ms) => page.waitForTimeout(ms);
 
 try {
-  await page.goto(url, { waitUntil: 'load', timeout: 90000 });
-  await page.waitForFunction(() => window.__game, null, { timeout: 90000 });
+  await page.goto(url, { waitUntil: 'load', timeout: 90000 * slow });
+  await page.waitForFunction(() => window.__game, null, { timeout: 90000 * slow });
   const run = scenarios[name];
   if (!run) throw new Error('Unknown scenario: ' + name);
   await run({ page, shot, wait });
